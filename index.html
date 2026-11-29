@@ -252,8 +252,8 @@
   <section id="ingreso" class="carta oculto">
     <p class="sub" style="margin:0 0 6px"><a href="#" id="volverEleccion">← Volver</a></p>
     <h2>Entrar</h2>
-    <label>Email</label><input id="email" type="email" autocomplete="email">
-    <label>Contraseña</label><input id="clave" type="password" autocomplete="current-password">
+    <label>Email</label><input id="email" type="email" autocomplete="email" inputmode="email" placeholder="tu@email.com">
+    <label>Contraseña</label><input id="clave" type="password" autocomplete="current-password" placeholder="Mínimo 6 caracteres">
     <div class="fila">
       <button id="btnEntrar">Entrar</button>
       <button id="btnCrear" class="sec">Crear cuenta</button>
@@ -414,15 +414,37 @@
   if (q.get('mp') === 'error') mensaje('No se pudo conectar Mercado Pago: ' + (q.get('detalle') || 'error desconocido'), false);
   if (q.get('mp')) history.replaceState(null, '', location.pathname);
 
+  // Los errores de Supabase llegan en inglés: los más comunes, en castellano
+  function errorAuth(e) {
+    const m = String(e && e.message || e || '');
+    if (/invalid login credentials/i.test(m)) return 'El email o la contraseña no coinciden.';
+    if (/already registered|already exists/i.test(m)) return 'Ese email ya tiene una cuenta. Tocá "Entrar".';
+    if (/email not confirmed/i.test(m)) return 'Todavía no confirmaste tu email. Buscá el mail que te mandamos (revisá también el spam).';
+    if (/password.*(at least|characters)|weak password/i.test(m)) return 'La contraseña tiene que tener al menos 6 caracteres.';
+    if (/invalid.*email|email.*invalid|unable to validate email/i.test(m)) return 'Ese email no parece válido. Revisalo.';
+    if (/rate limit|too many/i.test(m)) return 'Hubo demasiados intentos seguidos. Esperá unos minutos y probá de nuevo.';
+    if (/sending.*(confirmation|email)/i.test(m)) return 'No pudimos mandar el mail de confirmación. Probá de nuevo en unos minutos.';
+    return m;
+  }
+  // Antes de ir a Supabase: email y contraseña completos
+  function datosIngreso() {
+    const email = $('email').value.trim(), clave = $('clave').value;
+    if (!email || !clave) { mensaje('Escribí tu email y una contraseña.', false); (!email ? $('email') : $('clave')).focus(); return null; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { mensaje('Ese email no parece válido. Revisalo.', false); $('email').focus(); return null; }
+    return { email, clave };
+  }
   $('btnEntrar').onclick = async () => {
-    const { error } = await sb.auth.signInWithPassword({ email: $('email').value.trim(), password: $('clave').value });
-    if (error) mensaje('No pude entrar: ' + error.message, false); else iniciar();
+    const d = datosIngreso(); if (!d) return;
+    const { error } = await sb.auth.signInWithPassword({ email: d.email, password: d.clave });
+    if (error) mensaje('No pude entrar: ' + errorAuth(error), false); else iniciar();
   };
   $('btnCrear').onclick = async () => {
-    const { data, error } = await sb.auth.signUp({ email: $('email').value.trim(), password: $('clave').value,
+    const d = datosIngreso(); if (!d) return;
+    if (d.clave.length < 6) { mensaje('La contraseña tiene que tener al menos 6 caracteres.', false); $('clave').focus(); return; }
+    const { data, error } = await sb.auth.signUp({ email: d.email, password: d.clave,
       options: { emailRedirectTo: location.origin + location.pathname } });
-    if (error) return mensaje('No pude crear la cuenta: ' + error.message, false);
-    if (!data.session) mensaje('Te mandamos un mail: confirmalo y entrá.');
+    if (error) return mensaje('No pude crear la cuenta: ' + errorAuth(error), false);
+    if (!data.session) mensaje('Te mandamos un mail a ' + d.email + ' para confirmar la cuenta. Tocá el enlace y después entrá (revisá también el spam).');
     else iniciar();
   };
   $('btnSalir').onclick = async () => { await sb.auth.signOut(); rol.poner(null); location.reload(); };
