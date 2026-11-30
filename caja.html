@@ -65,6 +65,9 @@
   #modal label { display:block; color:var(--sub); font-size:14px; margin:12px 0 4px; }
   #modal input, #modal textarea { width:100%; font-size:20px; padding:10px; border-radius:10px; border:1px solid #34413b; background:#111815; color:var(--txt); }
   .fila-res { display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid #26302b; }
+  #btnQr { margin:0 16px 10px; width:calc(100% - 32px); background:#009ee3; font-size:19px; }
+  #modal .qrbox { background:#fff; border-radius:14px; padding:12px; margin:10px auto; width:fit-content; }
+  #modal .qrbox svg { display:block; width:240px; height:240px; }
   #foto { margin:0 16px 12px; width:calc(100% - 32px); background:#b7791f; font-size:19px; }
   .pend { margin:0 16px 10px; padding:14px; border-radius:14px; background:#3d3210; border-left:6px solid #e0a526; }
   .pend.demorado { background:#3f1513; border-left-color:#ff6b5e; }
@@ -136,6 +139,7 @@
   <button id="sonido">🔈 Tocá para activar el aviso por voz</button>
   <div id="filaTurno" class="oculto"><button id="btnTurno">🕘 Abrir turno</button></div>
   <button id="btnPantalla">🔆 Pantalla siempre prendida: SÍ</button>
+  <button id="btnQr" class="oculto">📱 Cobrar con QR</button>
   <button id="foto">📷 Me muestran un comprobante</button>
   <input id="archivo" type="file" accept="image/*" capture="environment" class="oculto">
   <div id="pendientesBox" class="oculto">
@@ -156,6 +160,7 @@
 <div id="modal" class="oculto"><div class="caja" id="modalCaja"></div></div>
 
 <script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 <script>
 (() => {
   const $ = id => document.getElementById(id);
@@ -471,6 +476,67 @@
     return await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.85));
   }
 
+  // ---------- Cobrar con QR (solo en la nube: usa la cuenta de Mercado Pago del comercio) ----------
+  let qrActual = null;
+  function cobrarConQr() {
+    const monto = document.createElement('input');
+    monto.type = 'number'; monto.inputMode = 'decimal'; monto.placeholder = 'Monto'; monto.min = '1';
+    const err = el('div', 'nota'); err.style.color = '#ff8a80';
+    const ir = el('button', null, 'Generar QR'), cancelar = el('button', null, 'Cancelar');
+    cancelar.style.background = '#2c3a33';
+    const acc = el('div', 'acc'); acc.append(ir, cancelar);
+    cancelar.onclick = cerrarModal;
+    monto.addEventListener('keydown', e => { if (e.key === 'Enter') ir.click(); });
+    ir.onclick = async () => {
+      const v = Number(String(monto.value).replace(',', '.'));
+      if (!(v > 0)) { err.textContent = 'Escribí el monto a cobrar.'; return; }
+      ir.disabled = true; err.textContent = 'Generando el QR…';
+      const r = await nubePost({ accion: 'qr_crear', monto: v }).catch(() => null);
+      ir.disabled = false;
+      if (!r || !r.ok) { err.textContent = (r && r.error) || 'No se pudo generar el QR. Revisá la conexión.'; return; }
+      mostrarQr(r);
+    };
+    abrirModal([el('h2', null, '📱 Cobrar con QR'), el('label', null, '¿Cuánto cobrás?'), monto, err, acc]);
+    setTimeout(() => monto.focus(), 50);
+  }
+  function mostrarQr(r) {
+    const q = qrcode(0, 'M'); q.addData(r.qr); q.make();
+    const box = el('div', 'qrbox'); box.innerHTML = q.createSvgTag({ cellSize: 6, margin: 2 });
+    const estado = el('div', 'decision dec-esperar', '⏳ Esperando el pago…');
+    const cancelar = el('button', null, 'Cancelar cobro'); cancelar.style.background = '#2c3a33';
+    const acc = el('div', 'acc'); acc.append(cancelar);
+    abrirModal([el('div', 'm', fmt(r.monto)), box, el('div', 'nota', 'Que lo escaneen con la app de su banco o billetera.'), estado, acc]);
+    const yo = qrActual = { orden: r.orden, fin: false };
+    const terminar = () => { yo.fin = true; if (qrActual === yo) qrActual = null; };
+    cancelar.onclick = async () => { terminar(); cerrarModal(); nubePost({ accion: 'qr_cancelar', orden: r.orden }).catch(() => {}); };
+    const vence = Date.now() + 15 * 60_000;
+    (async function mirar() {
+      while (!yo.fin) {
+        await new Promise(ok => setTimeout(ok, 2000));
+        if (yo.fin) return;
+        const s = await nubePost({ accion: 'qr_estado', orden: r.orden }).catch(() => null);
+        if (yo.fin) return;
+        const st = s && s.ok ? s.estado : '';
+        if (st === 'processed') {
+          terminar();
+          estado.className = 'decision dec-ok'; estado.textContent = '✅ Pagado. Podés entregar.';
+          box.style.opacity = '.25'; cancelar.textContent = 'Listo';
+          cancelar.onclick = cerrarModal;
+          decir('Pago con QR recibido, ' + Math.round(r.monto) + ' pesos');
+          ciclo(); setTimeout(() => { if ($('modal').contains(estado)) cerrarModal(); }, 6000);
+          return;
+        }
+        if (st === 'expired' || st === 'canceled' || Date.now() > vence) {
+          terminar();
+          estado.className = 'decision dec-no'; estado.textContent = 'El QR venció o se canceló. No se cobró.';
+          box.style.opacity = '.25'; cancelar.textContent = 'Cerrar'; cancelar.onclick = cerrarModal;
+          return;
+        }
+      }
+    })();
+  }
+  $('btnQr').onclick = cobrarConQr;
+
   $('foto').onclick = () => $('archivo').click();
   $('archivo').onchange = async () => {
     const f = $('archivo').files[0]; $('archivo').value = '';
@@ -717,6 +783,7 @@
   };
 
   if (NUBE) {
+    $('btnQr').classList.remove('oculto');
     $('cambiarModo').classList.remove('oculto');
     $('cambiarModo').querySelector('a').onclick = cambiarDeModo;
   }

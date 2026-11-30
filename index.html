@@ -281,6 +281,7 @@
         <button class="fila-cfg" data-pag="caja"><span><b>Caja del mostrador</b><em>Código y QR para vincular</em></span><i aria-hidden="true">›</i></button>
         <p class="grupo-cfg">Opcional</p>
         <button class="fila-cfg" data-pag="empleado"><span><b>Qué ve tu empleado</b><em id="estEmpleado"></em></span><i aria-hidden="true">›</i></button>
+        <button class="fila-cfg" data-pag="qr"><span><b>Cobrar con QR</b><em id="estQr"></em></span><i aria-hidden="true">›</i></button>
         <button class="fila-cfg" data-pag="fotos"><span><b>Comprobantes con foto</b><em id="estFotos"></em></span><i aria-hidden="true">›</i></button>
         <button class="fila-cfg" data-pag="aparato"><span><b>Este aparato</b><em>Usarlo como caja</em></span><i aria-hidden="true">›</i></button>
       </div>
@@ -326,6 +327,17 @@
             <button id="btnNuevoLink" class="sec">Cambiar código</button>
           </div>
           <div id="linkCaja" class="oculto"></div>
+        </div>
+        <div class="pagina" data-pag="qr">
+          <h2>Cobrar con QR</h2>
+          <p class="sub">La caja puede mostrar un QR con el monto. El cliente lo paga desde cualquier banco o billetera y se acredita al instante en tu Mercado Pago. Mercado Pago cobra su comisión por estos cobros.</p>
+          <p class="ayuda">Para crear el QR, Mercado Pago pide la ubicación del local. Se carga una sola vez.</p>
+          <label>Provincia</label>
+          <select id="ubicProvincia"><option value="">Elegí la provincia</option><option>Buenos Aires</option><option>Capital Federal</option><option>Catamarca</option><option>Chaco</option><option>Chubut</option><option>Córdoba</option><option>Corrientes</option><option>Entre Ríos</option><option>Formosa</option><option>Jujuy</option><option>La Pampa</option><option>La Rioja</option><option>Mendoza</option><option>Misiones</option><option>Neuquén</option><option>Río Negro</option><option>Salta</option><option>San Juan</option><option>San Luis</option><option>Santa Cruz</option><option>Santa Fe</option><option>Santiago del Estero</option><option>Tierra del Fuego</option><option>Tucumán</option></select>
+          <label>Ciudad o localidad</label>
+          <input id="ubicCiudad" placeholder="Ej.: Villa General Belgrano">
+          <div class="fila"><button id="btnUbicacion" class="sec">📍 Usar la ubicación de este celular</button></div>
+          <p class="ayuda" id="ubicEstado"></p>
         </div>
         <div class="pagina" data-pag="empleado">
           <h2>Qué ve tu empleado</h2>
@@ -531,6 +543,9 @@
     $('umbral').value = com.umbral; $('minutos').value = com.minutos_alerta;
     $('codigoAndroid').textContent = (com.codigo_android || '').replace(/^(.{4})(.{4})$/, '$1 $2');
     $('ocultarTotales').checked = !!com.ocultar_totales;
+    $('ubicProvincia').value = com.ubic_provincia || ''; $('ubicCiudad').value = com.ubic_ciudad || '';
+    ubicacion = { lat: com.ubic_lat ?? null, lng: com.ubic_lng ?? null };
+    $('ubicEstado').textContent = ubicacion.lat != null ? '✅ Ubicación del local cargada.' : '';
     $('linkCaja').textContent = linkCaja();
     $('codigoCaja').textContent = (com.codigo_caja || '').replace(/^(.{4})(.{4})$/, '$1 $2');
     const qr = qrcode(0, 'M'); qr.addData(linkCaja()); qr.make();
@@ -953,6 +968,8 @@
     const cambios = {
       nombre: $('nombre').value.trim() || 'Mi comercio',
       mis_cuentas: $('cuentas').value.split(/[,;\n]/).map(s => s.trim()).filter(Boolean),
+      ubic_provincia: $('ubicProvincia').value || null, ubic_ciudad: $('ubicCiudad').value.trim() || null,
+      ubic_lat: ubicacion.lat, ubic_lng: ubicacion.lng,
       umbral: Number($('umbral').value) || 0, minutos_alerta: Math.max(1, Number($('minutos').value) || 15),
     };
     const { data, error } = await sb.from('comercios').update(cambios).eq('id', com.id).select().single();
@@ -990,7 +1007,7 @@
     }
     // Solo "Nombre" y "Comprobantes" tienen datos para guardar; el resto se aplica al tocar
     $('cfgBoton').textContent = primeraVez ? (pag === 'caja' ? 'Listo' : 'Siguiente') : 'Guardar';
-    $('cfgBoton').classList.toggle('oculto', !primeraVez && pag !== 'nombre' && pag !== 'fotos');
+    $('cfgBoton').classList.toggle('oculto', !primeraVez && pag !== 'nombre' && pag !== 'fotos' && pag !== 'qr');
     scrollTo(0, 0);
   }
   function pintarLista() {
@@ -998,12 +1015,25 @@
     $('estNombre').textContent = sinNombre() ? 'Sin nombre' : com.nombre;
     $('estMp').textContent = hayMp ? 'Conectado' : 'Sin conectar'; $('estMp').className = hayMp ? 'ok' : 'mal';
     $('estEmpleado').textContent = com.ocultar_totales ? 'No ve el total vendido' : 'Ve el total vendido';
+    $('estQr').textContent = com.ubic_lat != null && com.ubic_ciudad ? 'Listo para usar en la caja' : 'Falta la ubicación del local';
     $('estFotos').textContent = Number(com.umbral) > 0 ? 'Entrega sin esperar hasta ' + fmt(com.umbral) : 'Siempre espera a que entre la plata';
   }
   document.querySelectorAll('.fila-cfg').forEach(x => { x.onclick = () => abrirPagina(x.dataset.pag); });
   $('cfgVolver').onclick = verLista;
+  let ubicacion = { lat: null, lng: null };
+  $('btnUbicacion').onclick = () => {
+    if (!navigator.geolocation) return mensaje('Este navegador no permite tomar la ubicación.', false);
+    $('ubicEstado').textContent = 'Buscando la ubicación…';
+    navigator.geolocation.getCurrentPosition(p => {
+      ubicacion = { lat: Math.round(p.coords.latitude * 1e6) / 1e6, lng: Math.round(p.coords.longitude * 1e6) / 1e6 };
+      $('ubicEstado').textContent = '✅ Ubicación tomada. Tocá "Guardar".';
+    }, () => { $('ubicEstado').textContent = 'No pude tomar la ubicación. Revisá que el navegador tenga permiso.'; }, { enableHighAccuracy: true, timeout: 15000 });
+  };
   $('cfgBoton').onclick = async () => {
     if (pagActual === 'nombre' && !$('nombre').value.trim()) { mensaje('Poné el nombre de tu comercio.', false); $('nombre').focus(); return; }
+    if (pagActual === 'qr' && (!$('ubicProvincia').value || !$('ubicCiudad').value.trim() || ubicacion.lat == null)) {
+      mensaje('Completá la provincia, la ciudad y tocá "Usar la ubicación de este celular" (estando en el local).', false); return;
+    }
     if (!primeraVez) { if (!await guardarDatos()) return; mensaje('Guardado.'); verLista(); return; }
     if (pagActual === 'nombre') { if (!await guardarDatos()) return; abrirPagina('mp'); return; }
     if (pagActual === 'mp') {
