@@ -338,7 +338,7 @@
         <div class="pagina" data-pag="qr">
           <h2>Cobrar con QR</h2>
           <p class="sub">La caja puede mostrar un QR con el monto. El cliente lo paga desde cualquier banco o billetera y se acredita al instante en tu Mercado Pago. Mercado Pago cobra su comisión por estos cobros.</p>
-          <p class="ayuda">Para crear el QR, Mercado Pago pide la ubicación del local. Se carga una sola vez.</p>
+          <p class="ayuda">Para crear el QR, Mercado Pago pide la ubicación del local. Se carga una sola vez. Si podés, tocá "Usar la ubicación de este celular" estando en el local; si no, usamos la de la localidad.</p>
           <label>Provincia</label>
           <select id="ubicProvincia"><option value="">Elegí la provincia</option><option>Buenos Aires</option><option>Capital Federal</option><option>Catamarca</option><option>Chaco</option><option>Chubut</option><option>Córdoba</option><option>Corrientes</option><option>Entre Ríos</option><option>Formosa</option><option>Jujuy</option><option>La Pampa</option><option>La Rioja</option><option>Mendoza</option><option>Misiones</option><option>Neuquén</option><option>Río Negro</option><option>Salta</option><option>San Juan</option><option>San Luis</option><option>Santa Cruz</option><option>Santa Fe</option><option>Santiago del Estero</option><option>Tierra del Fuego</option><option>Tucumán</option></select>
           <label>Localidad</label>
@@ -1074,12 +1074,32 @@
     navigator.geolocation.getCurrentPosition(p => {
       ubicacion = { lat: Math.round(p.coords.latitude * 1e6) / 1e6, lng: Math.round(p.coords.longitude * 1e6) / 1e6 };
       $('ubicEstado').textContent = '✅ Ubicación tomada. Tocá "Guardar".';
-    }, () => { $('ubicEstado').textContent = 'No pude tomar la ubicación. Revisá que el navegador tenga permiso.'; }, { enableHighAccuracy: true, timeout: 15000 });
+    }, err => {
+      // Sin GPS no pasa nada: al guardar se usa la ubicación de la localidad elegida
+      const iphone = /iPhone|iPad/.test(navigator.userAgent);
+      $('ubicEstado').textContent = err && err.code === 1
+        ? 'El celular no dio permiso para la ubicación' + (iphone ? ' (en el iPhone: Ajustes → Privacidad → Localización → Safari → "Mientras se usa")' : ' (tocá el candado de la barra de direcciones → Ubicación → Permitir)') + '. Igual podés tocar "Guardar": usamos la ubicación de la localidad.'
+        : 'No pude tomar la ubicación del celular. Igual podés tocar "Guardar": usamos la ubicación de la localidad.';
+    }, { enableHighAccuracy: true, timeout: 15000 });
   };
+  // Ubicación aproximada de la localidad (OpenStreetMap), para cuando no hay GPS
+  async function ubicacionDeLocalidad(provincia, ciudad) {
+    const buscar = async q => {
+      const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=ar&q=' + encodeURIComponent(q));
+      const j = await r.json(); return j && j[0] ? { lat: Math.round(Number(j[0].lat) * 1e6) / 1e6, lng: Math.round(Number(j[0].lon) * 1e6) / 1e6 } : null;
+    };
+    try { return (await buscar(ciudad + ', ' + provincia + ', Argentina')) || (await buscar(provincia + ', Argentina')); } catch (e) { return null; }
+  }
   $('cfgBoton').onclick = async () => {
     if (pagActual === 'nombre' && !$('nombre').value.trim()) { mensaje('Poné el nombre de tu comercio.', false); $('nombre').focus(); return; }
-    if (pagActual === 'qr' && (!$('ubicProvincia').value || !$('ubicCiudad').value || ubicacion.lat == null)) {
-      mensaje('Completá la provincia, la ciudad y tocá "Usar la ubicación de este celular" (estando en el local).', false); return;
+    if (pagActual === 'qr') {
+      if (!$('ubicProvincia').value || !$('ubicCiudad').value) { mensaje('Elegí la provincia y la localidad.', false); return; }
+      if (ubicacion.lat == null) {
+        $('ubicEstado').textContent = 'Buscando la ubicación de la localidad…';
+        const u = await ubicacionDeLocalidad($('ubicProvincia').value, $('ubicCiudad').value);
+        if (!u) { $('ubicEstado').textContent = ''; mensaje('No pude ubicar la localidad. Probá con "Usar la ubicación de este celular".', false); return; }
+        ubicacion = u; $('ubicEstado').textContent = '✅ Usamos la ubicación de la localidad.';
+      }
     }
     if (!primeraVez) { if (!await guardarDatos()) return; mensaje('Guardado.'); verLista(); return; }
     if (pagActual === 'nombre') { if (!await guardarDatos()) return; abrirPagina('mp'); return; }
