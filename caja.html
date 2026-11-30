@@ -22,9 +22,21 @@
   #pinPantalla input { font-size:40px; width:240px; text-align:center; letter-spacing:8px; padding:10px; border-radius:12px; border:2px solid #34413b; background:var(--carta); color:var(--txt); }
   button { font-size:20px; padding:14px 22px; border-radius:12px; border:0; background:var(--ok2); color:#fff; font-weight:700; cursor:pointer; }
   #error { color:#ff8a80; min-height:1.2em; }
-  header { display:flex; justify-content:space-between; align-items:center; padding:12px 16px; padding-top:max(12px, env(safe-area-inset-top)); background:#141a17; gap:8px; flex-wrap:wrap; }
+  header { display:flex; justify-content:space-between; align-items:center; padding:12px 16px; padding-top:max(12px, env(safe-area-inset-top)); background:#141a17; gap:8px; flex-wrap:nowrap; }
   header b { font-size:18px; }
-  #estado { font-size:14px; padding:6px 10px; border-radius:999px; background:#123d2c; }
+  header .tit { display:flex; flex-direction:column; gap:3px; min-width:0; flex:1; }
+  header .tit b { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #estado { font-size:12px; padding:3px 9px; border-radius:999px; background:#123d2c; width:fit-content; }
+  header .herr { display:flex; gap:6px; align-items:center; margin-left:auto; }
+  button.ico { width:40px; height:40px; border-radius:50%; padding:0; margin:0; font-size:18px; background:#26302b; border:1px solid #34413b; flex:none; }
+  button.ico.on { background:#1f3a2b; border-color:#16a34a; }
+  button.ico.titila { animation:titila 1.4s ease-in-out infinite; }
+  @keyframes titila { 0%, 100% { box-shadow:0 0 0 0 rgba(126,226,168,.75); } 50% { box-shadow:0 0 0 7px rgba(126,226,168,0); } }
+  button.chip { width:auto; margin:0; padding:5px 11px; border-radius:12px; font-size:13px; line-height:1.25; text-align:left; background:#26302b; border:1px solid #34413b; }
+  button.chip.abierto { background:#1f3a2b; border-color:#2f6b47; }
+  button.chip small { display:block; font-size:11px; font-weight:700; color:#ffb4a8; }
+  #toast { position:fixed; left:50%; bottom:22px; transform:translateX(-50%); background:#0b0f0d; border:1px solid #34413b; color:var(--txt);
+    padding:10px 16px; border-radius:12px; font-size:14px; z-index:20; max-width:90vw; text-align:center; }
   #estado.mal { background:var(--mal); }
   #alerta { background:var(--mal); color:#fff; padding:14px 16px; font-size:18px; font-weight:700; text-align:center; }
   #ultimo { margin:16px; padding:28px 16px; border-radius:20px; background:var(--carta); text-align:center; transition:background .3s; }
@@ -45,12 +57,6 @@
   li .d { color:var(--sub); font-size:14px; }
   .prueba { background:#5b4b00; color:#ffe58a; font-size:12px; padding:2px 6px; border-radius:6px; margin-left:6px; }
   footer { text-align:center; color:var(--sub); font-size:14px; padding:0 16px 24px; }
-  #sonido { margin:0 16px 8px; width:calc(100% - 32px); background:#2c3a33; font-size:17px; }
-  #filaTurno { margin:0 16px 8px; }
-  #btnTurno { width:100%; background:#22302a; font-size:16px; font-weight:600; border:1px solid #34413b; }
-  #btnTurno.abierto { background:#123d2c; border-color:#16a34a; }
-  #btnPantalla { margin:0 16px 8px; width:calc(100% - 32px); background:#22302a; font-size:15px; font-weight:600; border:1px solid #34413b; }
-  #btnPantalla.si { border-color:#16a34a; }
   #sinTurno { position:fixed; inset:0; z-index:9; background:rgba(11,15,13,.96); display:flex; align-items:center; justify-content:center; padding:16px; }
   #sinTurno .cartel { background:var(--carta); border-radius:18px; padding:24px 20px; width:100%; max-width:440px; text-align:center; }
   #sinTurno h2 { color:var(--txt); font-size:24px; margin:8px 0; }
@@ -126,9 +132,14 @@
 
 <section id="caja" class="oculto">
   <header>
-    <b id="nombreComercio">Cobrá Tranqui</b>
-    <span id="estado">Conectando…</span>
+    <div class="tit"><b id="nombreComercio">Cobrá Tranqui</b><span id="estado">Conectando…</span></div>
+    <div class="herr">
+      <div id="filaTurno" class="oculto"><button id="btnTurno" class="chip">🕘 Abrir turno</button></div>
+      <button id="sonido" class="ico titila" aria-label="Activar el aviso por voz" title="Aviso por voz">🔈</button>
+      <button id="btnPantalla" class="ico" aria-label="Pantalla siempre prendida" title="Pantalla siempre prendida">🔆</button>
+    </div>
   </header>
+  <div id="toast" class="oculto"></div>
   <div id="avisos" class="oculto" style="background:#4a3b0c;color:#ffe58a;padding:10px 16px;font-size:15px;text-align:center"></div>
   <div id="alerta" class="oculto">⚠️ SIN CONEXIÓN. No aceptes comprobantes hasta que vuelva.</div>
   <div id="ultimo">
@@ -136,11 +147,8 @@
     <div class="monto">—</div>
     <div class="quien"></div>
   </div>
-  <button id="sonido">🔈 Tocá para activar el aviso por voz</button>
-  <div id="filaTurno" class="oculto"><button id="btnTurno">🕘 Abrir turno</button></div>
-  <button id="btnPantalla">🔆 Pantalla siempre prendida: SÍ</button>
   <button id="btnQr" class="oculto">📱 Cobrar con QR</button>
-  <button id="foto">📷 Me muestran un comprobante</button>
+  <button id="foto">📷 Sacar foto al comprobante</button>
   <input id="archivo" type="file" accept="image/*" capture="environment" class="oculto">
   <div id="pendientesBox" class="oculto">
     <h2>Comprobantes pendientes</h2>
@@ -219,14 +227,17 @@
     if (!pantallaPrendida) return;
     try { if ('wakeLock' in navigator && document.visibilityState === 'visible') wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
   }
+  function toast(txt) {
+    const d = document.getElementById('toast'); if (!d) return;
+    d.textContent = txt; d.classList.remove('oculto');
+    clearTimeout(toast.t); toast.t = setTimeout(() => d.classList.add('oculto'), 2200);
+  }
   function pintarPantalla() {
     const b = document.getElementById('btnPantalla'); if (!b) return;
-    if (!('wakeLock' in navigator)) {
-      b.textContent = '🔆 No se puede: poné el bloqueo automático en "Nunca"';
-      b.classList.remove('si'); return;
-    }
-    b.textContent = pantallaPrendida ? '🔆 Pantalla siempre prendida: SÍ (tocá para desactivar)' : '🌙 Pantalla siempre prendida: NO (tocá para activar)';
-    b.classList.toggle('si', pantallaPrendida);
+    if (!('wakeLock' in navigator)) { b.classList.add('oculto'); return; } // este navegador no puede: se esconde
+    b.textContent = pantallaPrendida ? '🔆' : '🌙';
+    b.classList.toggle('on', pantallaPrendida);
+    b.setAttribute('aria-label', pantallaPrendida ? 'Pantalla siempre prendida: sí' : 'Pantalla siempre prendida: no');
   }
   document.addEventListener('DOMContentLoaded', () => {
     pintarPantalla();
@@ -237,6 +248,7 @@
       if (pantallaPrendida) await mantenerEncendida();
       else if (wakeLock) { try { await wakeLock.release(); } catch (e) {} wakeLock = null; }
       pintarPantalla();
+      toast(pantallaPrendida ? '🔆 La pantalla queda siempre prendida' : '🌙 La pantalla se puede apagar sola');
     };
   });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') mantenerEncendida(); });
@@ -600,7 +612,10 @@
     $('filaTurno').classList.remove('oculto');
     const b = $('btnTurno');
     b.classList.toggle('abierto', !!turno);
-    b.textContent = turno ? '🕘 Turno de ' + turno.empleado + ' · desde las ' + hora(turno.inicio) + ' — Cerrar turno' : '🕘 Abrir turno';
+    b.textContent = '';
+    if (turno) { b.append('🕘 ' + turno.empleado); const s = document.createElement('small'); s.textContent = 'Cerrar turno'; b.append(s); }
+    else b.textContent = '🕘 Abrir turno';
+    b.title = turno ? 'Turno de ' + turno.empleado + ' desde las ' + hora(turno.inicio) + '. Tocá para cerrarlo.' : 'Abrir turno';
     if (NUBE) cartelSinTurno(!turno);
   }
 
@@ -777,9 +792,12 @@
   $('entrar').onclick = () => { pin = $('pin').value.trim(); guardar('pin', pin); $('error').textContent = ''; ultimoSeq = -1; pagos = []; arrancar(); };
   $('pin').addEventListener('keydown', e => { if (e.key === 'Enter') $('entrar').click(); });
   $('sonido').onclick = () => {
-    voz = true;
-    $('sonido').textContent = '🔊 Aviso por voz activado';
-    if ('speechSynthesis' in window) { const u = new SpeechSynthesisUtterance('Aviso activado'); u.lang = 'es-AR'; speechSynthesis.speak(u); }
+    voz = !voz;
+    const b = $('sonido');
+    b.textContent = voz ? '🔊' : '🔇'; b.classList.toggle('on', voz); b.classList.remove('titila');
+    b.setAttribute('aria-label', voz ? 'Apagar el aviso por voz' : 'Activar el aviso por voz');
+    toast(voz ? '🔊 Aviso por voz activado' : '🔇 Aviso por voz apagado');
+    if (voz && 'speechSynthesis' in window) { const u = new SpeechSynthesisUtterance('Aviso activado'); u.lang = 'es-AR'; speechSynthesis.speak(u); }
   };
 
   if (NUBE) {
