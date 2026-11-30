@@ -267,8 +267,8 @@
 
   function hablar(p) {
     if (!voz || !('speechSynthesis' in window)) return;
-    const quien = p.pagador ? ' de ' + p.pagador : '';
-    const u = new SpeechSynthesisUtterance('Entró: ' + Math.round(p.monto) + ' pesos' + quien);
+    // Mercado Pago no informa quién transfirió: se anuncia solo el monto
+    const u = new SpeechSynthesisUtterance('Entró: ' + Math.round(p.monto) + ' pesos');
     u.lang = 'es-AR';
     speechSynthesis.speak(u);
   }
@@ -288,7 +288,6 @@
     el.querySelector('.chico').textContent = (nuevo ? '✅ COBRO RECIBIDO · ' : 'Último cobro · ') + p.origen + ' · ' + hora(p.ts);
     el.querySelector('.monto').textContent = fmt(p.monto);
     el.querySelector('.quien').innerHTML = '';
-    el.querySelector('.quien').textContent = p.pagador ? 'de ' + p.pagador : '';
     if (p.prueba) { const s = document.createElement('span'); s.className = 'prueba'; s.textContent = 'PRUEBA'; el.querySelector('.quien').appendChild(s); }
     if (nuevo) {
       el.classList.remove('nuevo'); void el.offsetWidth; el.classList.add('nuevo');
@@ -309,10 +308,10 @@
       if (p.devuelto) li.classList.add('devuelto');
       if (NUBE && !p.prueba) { li.classList.add('tocable'); li.onclick = () => opcionesCobro(p); }
       const izq = document.createElement('div');
-      const nombre = document.createElement('div'); nombre.textContent = p.pagador || 'Sin nombre';
+      const nombre = document.createElement('div'); nombre.textContent = p.origen;
       if (p.prueba) { const s = document.createElement('span'); s.className = 'prueba'; s.textContent = 'PRUEBA'; nombre.appendChild(s); }
       if (p.devuelto) { const s = document.createElement('span'); s.className = 'devuelto-tag'; s.textContent = 'DEVUELTO'; nombre.appendChild(s); }
-      const det = document.createElement('div'); det.className = 'd'; det.textContent = p.origen + ' · ' + hora(p.ts);
+      const det = document.createElement('div'); det.className = 'd'; det.textContent = hora(p.ts);
       izq.append(nombre, det);
       const m = document.createElement('div'); m.className = 'm'; m.textContent = fmt(p.monto);
       li.append(izq, m); ul.appendChild(li);
@@ -589,7 +588,7 @@
     };
     acc.append(marcar, cerrar);
     abrirModal([
-      el('div', 'chico', (p.pagador || 'Sin nombre') + ' · ' + p.origen + ' · ' + hora(p.ts)),
+      el('div', 'chico', p.origen + ' · ' + hora(p.ts)),
       el('div', 'm', fmt(p.monto)),
       el('div', 'nota', p.devuelto ? 'Este cobro está marcado como DEVUELTO.' : '¿Le devolviste la plata? Marcalo acá.'),
       acc,

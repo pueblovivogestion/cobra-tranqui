@@ -626,8 +626,8 @@
     (cobros || []).forEach(c => {
       const li = document.createElement('li');
       if (c.devuelto) li.style.opacity = '.55';
-      const a = document.createElement('div'); a.textContent = (c.pagador || 'Sin nombre') + (c.prueba ? ' (prueba)' : '') + (c.devuelto ? ' (DEVUELTO)' : '');
-      const d = document.createElement('div'); d.className = 'd'; d.textContent = c.origen + ' · ' + cuando(c.ts); a.append(d);
+      const a = document.createElement('div'); a.textContent = (c.origen || 'Cobro') + (c.prueba ? ' (prueba)' : '') + (c.devuelto ? ' (DEVUELTO)' : '');
+      const d = document.createElement('div'); d.className = 'd'; d.textContent = cuando(c.ts); a.append(d);
       const m = document.createElement('div'); m.textContent = fmt(c.monto);
       li.append(a, m); ul.append(li);
     });
@@ -796,9 +796,9 @@
     } else { med.push(['Sin ventas en el mes']); hojas.push({ nombre: 'Medios de pago', anchos: [34, 15, 13], filas: med }); }
 
     // 7. Detalle de cobros
-    const cob = cabecera('Detalle de cobros', ['Fecha', 'Hora', 'Monto', 'Medio', 'Pagador']);
-    mov.filter(x => x.cobro).sort((x, y) => y.t - x.t).forEach(c => cob.push([{ v: c.t, s: 'fecha' }, { v: c.t, s: 'hora' }, plata(c.v), c.origen, c.pagador || '']));
-    hojas.push({ nombre: 'Cobros', anchos: [12, 8, 14, 34, 30], filas: cob });
+    const cob = cabecera('Detalle de cobros', ['Fecha', 'Hora', 'Monto', 'Medio']);
+    mov.filter(x => x.cobro).sort((x, y) => y.t - x.t).forEach(c => cob.push([{ v: c.t, s: 'fecha' }, { v: c.t, s: 'hora' }, plata(c.v), c.origen]));
+    hojas.push({ nombre: 'Cobros', anchos: [12, 8, 14, 34], filas: cob });
 
     const link = document.createElement('a');
     link.href = URL.createObjectURL(crearExcel(hojas));
