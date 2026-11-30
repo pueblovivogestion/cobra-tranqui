@@ -402,7 +402,7 @@
       const fila = el('div', 'fila');
       fila.append(el('div', 'm', p.monto != null ? fmt(p.monto) : 'Monto sin leer'),
         el('div', 'e', ok ? '✅ ACREDITADO' : p.demorado ? '⛔ NO LLEGÓ (' + hace(p.ts) + ')' : '⏳ ESPERANDO · ' + hace(p.ts)));
-      div.append(fila, el('div', 'd', (p.pagador || 'Sin nombre') + (p.coelsaId ? ' · COELSA ' + p.coelsaId.slice(0, 8) + '…' : '')));
+      div.append(fila, el('div', 'd', [p.pagador, p.coelsaId ? 'COELSA ' + p.coelsaId.slice(0, 8) + '…' : ''].filter(Boolean).join(' · ') || 'Comprobante con foto'));
       if (!ok) {
         const acc = el('div', 'acc');
         const corr = el('button', null, 'Corregir monto'); corr.onclick = () => corregir(p);
