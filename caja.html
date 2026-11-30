@@ -490,6 +490,7 @@
     ir.onclick = async () => {
       const v = Number(String(monto.value).replace(',', '.'));
       if (!(v > 0)) { err.textContent = 'Escribí el monto a cobrar.'; return; }
+      if (v < 15) { err.textContent = 'El mínimo para cobrar con QR es $ 15.'; return; }
       ir.disabled = true; err.textContent = 'Generando el QR…';
       const r = await nubePost({ accion: 'qr_crear', monto: v }).catch(() => null);
       ir.disabled = false;

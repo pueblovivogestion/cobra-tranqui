@@ -334,8 +334,9 @@
           <p class="ayuda">Para crear el QR, Mercado Pago pide la ubicación del local. Se carga una sola vez.</p>
           <label>Provincia</label>
           <select id="ubicProvincia"><option value="">Elegí la provincia</option><option>Buenos Aires</option><option>Capital Federal</option><option>Catamarca</option><option>Chaco</option><option>Chubut</option><option>Córdoba</option><option>Corrientes</option><option>Entre Ríos</option><option>Formosa</option><option>Jujuy</option><option>La Pampa</option><option>La Rioja</option><option>Mendoza</option><option>Misiones</option><option>Neuquén</option><option>Río Negro</option><option>Salta</option><option>San Juan</option><option>San Luis</option><option>Santa Cruz</option><option>Santa Fe</option><option>Santiago del Estero</option><option>Tierra del Fuego</option><option>Tucumán</option></select>
-          <label>Ciudad o localidad</label>
-          <input id="ubicCiudad" placeholder="Ej.: Villa General Belgrano">
+          <label>Localidad</label>
+          <select id="ubicCiudad"><option value="">Primero elegí la provincia</option></select>
+          <p class="ayuda">Es la lista de Mercado Pago. Si tu pueblo no está, elegí el más cercano o el departamento.</p>
           <div class="fila"><button id="btnUbicacion" class="sec">📍 Usar la ubicación de este celular</button></div>
           <p class="ayuda" id="ubicEstado"></p>
         </div>
@@ -543,7 +544,8 @@
     $('umbral').value = com.umbral; $('minutos').value = com.minutos_alerta;
     $('codigoAndroid').textContent = (com.codigo_android || '').replace(/^(.{4})(.{4})$/, '$1 $2');
     $('ocultarTotales').checked = !!com.ocultar_totales;
-    $('ubicProvincia').value = com.ubic_provincia || ''; $('ubicCiudad').value = com.ubic_ciudad || '';
+    $('ubicProvincia').value = com.ubic_provincia || '';
+    if (com.ubic_provincia) cargarLocalidades(com.ubic_provincia, com.ubic_ciudad || '');
     ubicacion = { lat: com.ubic_lat ?? null, lng: com.ubic_lng ?? null };
     $('ubicEstado').textContent = ubicacion.lat != null ? '✅ Ubicación del local cargada.' : '';
     $('linkCaja').textContent = linkCaja();
@@ -968,7 +970,7 @@
     const cambios = {
       nombre: $('nombre').value.trim() || 'Mi comercio',
       mis_cuentas: $('cuentas').value.split(/[,;\n]/).map(s => s.trim()).filter(Boolean),
-      ubic_provincia: $('ubicProvincia').value || null, ubic_ciudad: $('ubicCiudad').value.trim() || null,
+      ubic_provincia: $('ubicProvincia').value || null, ubic_ciudad: $('ubicCiudad').value || null,
       ubic_lat: ubicacion.lat, ubic_lng: ubicacion.lng,
       umbral: Number($('umbral').value) || 0, minutos_alerta: Math.max(1, Number($('minutos').value) || 15),
     };
@@ -1021,6 +1023,24 @@
   document.querySelectorAll('.fila-cfg').forEach(x => { x.onclick = () => abrirPagina(x.dataset.pag); });
   $('cfgVolver').onclick = verLista;
   let ubicacion = { lat: null, lng: null };
+  let estadosMl = null;
+  async function cargarLocalidades(provincia, elegida) {
+    const sel = $('ubicCiudad');
+    const poner = (opciones, texto) => { sel.innerHTML = ''; sel.append(new Option(texto, '')); opciones.forEach(n => sel.append(new Option(n, n))); };
+    if (!provincia) { poner([], 'Primero elegí la provincia'); return; }
+    poner([], 'Cargando localidades…');
+    try {
+      const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      if (!estadosMl) estadosMl = (await (await fetch('https://api.mercadolibre.com/classified_locations/countries/AR')).json()).states || [];
+      const est = estadosMl.find(s => norm(s.name) === norm(provincia));
+      const lista = est ? ((await (await fetch('https://api.mercadolibre.com/classified_locations/states/' + est.id)).json()).cities || []).map(c => c.name) : [];
+      lista.sort((a, b) => a.localeCompare(b, 'es'));
+      if (elegida && !lista.includes(elegida)) lista.unshift(elegida);
+      poner(lista, lista.length ? 'Elegí la localidad' : 'No encontré localidades');
+      if (elegida) sel.value = elegida;
+    } catch (e) { poner(elegida ? [elegida] : [], 'No pude cargar la lista'); if (elegida) sel.value = elegida; }
+  }
+  $('ubicProvincia').onchange = () => cargarLocalidades($('ubicProvincia').value, '');
   $('btnUbicacion').onclick = () => {
     if (!navigator.geolocation) return mensaje('Este navegador no permite tomar la ubicación.', false);
     $('ubicEstado').textContent = 'Buscando la ubicación…';
@@ -1031,7 +1051,7 @@
   };
   $('cfgBoton').onclick = async () => {
     if (pagActual === 'nombre' && !$('nombre').value.trim()) { mensaje('Poné el nombre de tu comercio.', false); $('nombre').focus(); return; }
-    if (pagActual === 'qr' && (!$('ubicProvincia').value || !$('ubicCiudad').value.trim() || ubicacion.lat == null)) {
+    if (pagActual === 'qr' && (!$('ubicProvincia').value || !$('ubicCiudad').value || ubicacion.lat == null)) {
       mensaje('Completá la provincia, la ciudad y tocá "Usar la ubicación de este celular" (estando en el local).', false); return;
     }
     if (!primeraVez) { if (!await guardarDatos()) return; mensaje('Guardado.'); verLista(); return; }
