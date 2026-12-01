@@ -74,6 +74,9 @@
   .seg-item p { margin:4px 0 0; font-size:14px; color:var(--sub); line-height:1.5; }
   .dlg-pie { margin:10px 0 0; font-size:13px; color:var(--sub); }
   .dlg-pie a { color:var(--ok2); }
+  .tabs.mini { margin:4px 0 8px; width:fit-content; }
+  .tabs.mini button { padding:5px 12px; font-size:13px; }
+  p.nota { margin:6px 0 0; font-size:13px; color:var(--sub); }
   .vincular { display:flex; flex-direction:column; align-items:center; gap:12px; margin-top:14px; }
   .vincular #qr { margin:0; }
   .vincular #qr svg { width:200px; height:200px; display:block; }
@@ -434,6 +437,9 @@
   
       <div class="bloque"><p class="et">¿Voy mejor o peor?</p><p id="nRitmo"></p></div>
       <div class="bloque"><p class="et">¿Cuándo vendo más?</p><div class="graf" id="nDias"></div><p id="nCuando"></p></div>
+      <div class="bloque"><p class="et">¿A qué hora entra la plata?</p>
+        <div class="tabs mini" id="tabsHoras"><button data-h="hoy" class="activa">Hoy</button><button data-h="prom">Día promedio</button></div>
+        <div class="graf" id="nHoras"></div><p class="nota" id="nHorasPie"></p></div>
       <div class="bloque"><p class="et">¿Cómo me pagan?</p><div id="nMedios"></div></div>
       <div class="fila"><button id="btnExcel" class="sec">Descargar en Excel</button></div>
       </details>
@@ -930,6 +936,7 @@
 
   function pintarNegocio() {
     if (!negocio) return;
+    pintarHoras();
     const mov = movimientos(), suma = l => l.reduce((a, x) => a + x.v, 0);
     const plata = v => fmt(Math.round(v));
     const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
@@ -990,6 +997,50 @@
   }
 
   // Columnas por hora (solo el rango con ventas), resaltando la franja de 3 h de mayor venta
+  // ¿A qué hora entra la plata? Las 24 h (hay negocios que abren de noche). Solo Mercado Pago: el efectivo y la
+  // tarjeta se cargan como total al cerrar el turno, sin la hora de cada venta.
+  let modoHoras = 'hoy';
+  function pintarHoras() {
+    const cont = $('nHoras'), pie = $('nHorasPie');
+    const hoy0 = new Date(); hoy0.setHours(0, 0, 0, 0);
+    const cobros = negocio.cobros.map(c => ({ t: new Date(c.ts), v: Number(c.monto) || 0 }));
+    const porHora = Array(24).fill(0);
+    let dias = 1;
+    if (modoHoras === 'hoy') {
+      cobros.forEach(x => { if (x.t >= hoy0) porHora[x.t.getHours()] += x.v; });
+    } else {
+      // Promedio de los últimos 28 días (sin contar hoy), o de los días que haya si son menos
+      const desde = new Date(hoy0); desde.setDate(desde.getDate() - 28);
+      const previos = cobros.filter(x => x.t >= desde && x.t < hoy0);
+      if (previos.length) {
+        const primero = Math.min(...previos.map(x => x.t.getTime()));
+        dias = Math.max(1, Math.min(28, Math.ceil((hoy0 - primero) / 86400000)));
+      }
+      previos.forEach(x => { porHora[x.t.getHours()] += x.v; });
+      for (let h = 0; h < 24; h++) porHora[h] /= dias;
+    }
+    if (!porHora.some(v => v > 0)) {
+      cont.innerHTML = '<div class="vacio">' + (modoHoras === 'hoy' ? 'Hoy todavía no entraron cobros.' : 'Todavía no hay días anteriores para comparar.') + '</div>';
+      pie.textContent = ''; return;
+    }
+    const max = Math.max(...porHora), hAhora = new Date().getHours();
+    const hh = h => String(h % 24).padStart(2, '0') + ':00';
+    columnas(cont, porHora.map((v, h) => ({
+      etq: h + 'h', v, rotulo: v === max,
+      fuerte: modoHoras === 'hoy' ? h <= hAhora : true,
+      tip: hh(h) + ' a ' + hh(h + 1) + ': ' + fmt(Math.round(v)) + (modoHoras === 'prom' ? ' en promedio' : ''),
+    })), { alto: 150, cadaEtq: 3 });
+    const pico = porHora.indexOf(max);
+    pie.innerHTML = (modoHoras === 'hoy' ? 'Hoy la hora más fuerte fue' : 'En un día normal, la hora más fuerte es') +
+      ' de <b>' + hh(pico) + ' a ' + hh(pico + 1) + '</b>. Solo cobros de Mercado Pago.';
+  }
+  $('tabsHoras').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    modoHoras = b.dataset.h;
+    $('tabsHoras').querySelectorAll('button').forEach(x => x.classList.toggle('activa', x === b));
+    if (negocio) pintarHoras();
+  };
+
   function graficoHoras(cont, porHora, unidad) {
     const conVenta = porHora.map((v, h) => (v > 0 ? h : -1)).filter(h => h >= 0);
     if (!conVenta.length) { cont.innerHTML = '<div class="vacio">Sin ventas en este período.</div>'; return; }
