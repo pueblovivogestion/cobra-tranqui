@@ -55,6 +55,14 @@
   ul { list-style:none; padding:0; margin:0; } li { display:flex; justify-content:space-between; gap:8px; padding:9px 0; border-bottom:1px solid var(--borde); }
   li .d { color:var(--sub); font-size:13px; } .oculto { display:none !important; }
   #qr { background:#fff; padding:10px; border-radius:10px; display:inline-block; margin-top:10px; }
+  .vincular { display:flex; flex-direction:column; align-items:center; gap:12px; margin-top:14px; }
+  .vincular #qr { margin:0; }
+  .vincular #qr svg { width:200px; height:200px; display:block; }
+  .vincular .codigo { display:flex; align-items:center; gap:10px; margin:0; padding:8px 8px 8px 18px; }
+  button.copiar { width:auto; margin:0; padding:8px; background:transparent; border:0; color:var(--sub); border-radius:8px; line-height:0; }
+  button.copiar:hover { background:rgba(255,255,255,.08); color:var(--txt); }
+  button.copiar.ok { color:var(--ok2); }
+  .vincular button.enlace { width:auto; margin:0; padding:4px 8px; background:none; border:0; box-shadow:none; color:var(--sub); font-size:14px; font-weight:500; text-decoration:underline; }
   a { color:#7ee2a8; }
   .opcion { display:flex; flex-direction:column; align-items:flex-start; gap:6px; width:100%; text-align:left; margin-bottom:14px;
     padding:20px; border-radius:16px; border:1px solid var(--borde); background:var(--carta); color:var(--txt); font-weight:400; }
@@ -323,16 +331,13 @@
         </div>
         <div class="pagina" data-pag="caja">
           <h2>Vinculá la caja del mostrador</h2>
-          <p class="sub" style="margin:0">En el celular o tablet de la caja, escaneá este QR con la cámara o escribí el código.</p>
-          <label>Código de la caja</label><div id="codigoCaja" class="codigo"></div>
-          <div id="qr"></div>
-          <p class="ayuda">Cada código sirve una vez. <b>Cambiar código</b> desconecta todas las cajas.</p>
-          <div class="fila">
-            <button id="btnAbrirCaja" class="sec">Ver la caja</button>
-            <button id="btnSimular" class="sec">Simular un cobro de prueba</button>
-            <button id="btnCopiarCaja" class="sec">Copiar link</button>
-            <button id="btnNuevoLink" class="sec">Cambiar código</button>
+          <p class="sub" style="margin:0">Escaneá el QR o escribí el código en la caja.</p>
+          <div class="vincular">
+            <div id="qr"></div>
+            <div class="codigo"><span id="codigoCaja"></span><button id="btnCopiarCodigo" class="copiar" aria-label="Copiar código" title="Copiar código"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></div>
+            <button id="btnNuevoLink" class="enlace">Cambiar código</button>
           </div>
+          <button id="btnSimular" class="oculto"></button>
           <div id="linkCaja" class="oculto"></div>
         </div>
         <div class="pagina" data-pag="qr">
@@ -1159,8 +1164,13 @@
 
   const copiar = async (t, quien) => { try { await navigator.clipboard.writeText(t); mensaje(quien + ' copiado.'); } catch (e) { prompt('Copialo:', t); } };
   $('btnCopiarAndroid').onclick = () => copiar(com.codigo_android, 'Código');
-  $('btnCopiarCaja').onclick = () => copiar(linkCaja(), 'Link');
-  $('btnAbrirCaja').onclick = () => window.open(linkCaja(), '_blank');
+  // Copiar el código: el ícono pasa a ✓ un momento, como en cualquier app
+  $('btnCopiarCodigo').onclick = async () => {
+    const b = $('btnCopiarCodigo'), ico = b.innerHTML;
+    try { await navigator.clipboard.writeText(com.codigo_caja || ''); } catch (e) { prompt('Copialo:', com.codigo_caja || ''); return; }
+    b.classList.add('ok'); b.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+    clearTimeout(b.t); b.t = setTimeout(() => { b.classList.remove('ok'); b.innerHTML = ico; }, 1500);
+  };
   $('btnPrueba').onclick = () => $('btnSimular').click();
   $('btnSimular').onclick = async () => {
     await fetch(window.CAJA_NUBE_URL + '?t=' + com.token_caja, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accion: 'simular' }) });
