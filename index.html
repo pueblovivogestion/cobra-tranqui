@@ -225,6 +225,18 @@
 <div id="splash" style="position:fixed;top:0;left:0;right:0;height:100vh;height:100lvh;z-index:100;background:#38BDF8;display:flex;align-items:center;justify-content:center;transition:opacity .3s ease">
   <img id="splashLogo" src="iconos/logo-animado-entrada.svg" alt="Cobrá Tranqui" width="210" height="242">
 </div>
+<dialog id="dlgSeg" class="dlg" aria-labelledby="dlgSegTit">
+  <div class="dlg-cab"><span class="seguro-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span><h2 id="dlgSegTit">Seguridad de la conexión con Mercado Pago</h2>
+    <button id="dlgSegCerrar" class="cerrar" aria-label="Cerrar">✕</button></div>
+  <div class="seg-item"><b>Autorización oficial</b><p>La conexión usa el sistema de autorización de Mercado Pago (OAuth 2.0), el mismo que utilizan las plataformas de comercio electrónico y facturación. Ingresás tus datos únicamente en el sitio de Mercado Pago: Cobrá Tranqui nunca recibe ni guarda tu usuario ni tu contraseña.</p></div>
+  <div class="seg-item"><b>Qué información usamos</b><p>Los cobros que recibe tu cuenta: monto, fecha y hora, medio de pago y código de operación. Con eso la caja confirma cada pago en el momento.</p></div>
+  <div class="seg-item"><b>Qué acciones realizamos</b><p>Solo si activás "Cobrar con QR", generamos códigos QR de cobro que acreditan en tu propia cuenta. No realizamos ninguna otra operación.</p></div>
+  <div class="seg-item"><b>Qué no hacemos</b><p>Retirar, transferir ni mover dinero de tu cuenta: la aplicación no tiene ninguna función para hacerlo. Tampoco conocemos tu contraseña.</p></div>
+  <div class="seg-item"><b>Transparencia</b><p>Mercado Pago otorga a las aplicaciones conectadas un permiso general de lectura y escritura. Cobrá Tranqui lo usa exclusivamente para lo detallado arriba.</p></div>
+  <div class="seg-item"><b>Cómo protegemos el acceso</b><p>El permiso que entrega Mercado Pago se guarda cifrado en nuestros servidores. La información de cada comercio solo la ve su dueño, y las cajas se vinculan con códigos propios.</p></div>
+  <div class="seg-item"><b>Vos tenés el control</b><p>Podés desconectar tu cuenta en cualquier momento desde Configuración › Mercado Pago. También podés revocar el permiso desde la sección de seguridad de tu cuenta de Mercado Pago, sin depender de nosotros.</p></div>
+  <p class="dlg-pie">Más información en la <a href="privacidad.html" target="_blank" rel="noopener">política de privacidad</a>.</p>
+</dialog>
 <script>
 (function () {
   var s = document.getElementById('splash');
@@ -1241,17 +1253,5 @@
   iniciar();
 })();
 </script>
-<dialog id="dlgSeg" class="dlg" aria-labelledby="dlgSegTit">
-  <div class="dlg-cab"><span class="seguro-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span><h2 id="dlgSegTit">Seguridad de la conexión con Mercado Pago</h2>
-    <button id="dlgSegCerrar" class="cerrar" aria-label="Cerrar">✕</button></div>
-  <div class="seg-item"><b>Autorización oficial</b><p>La conexión usa el sistema de autorización de Mercado Pago (OAuth 2.0), el mismo que utilizan las plataformas de comercio electrónico y facturación. Ingresás tus datos únicamente en el sitio de Mercado Pago: Cobrá Tranqui nunca recibe ni guarda tu usuario ni tu contraseña.</p></div>
-  <div class="seg-item"><b>Qué información usamos</b><p>Los cobros que recibe tu cuenta: monto, fecha y hora, medio de pago y código de operación. Con eso la caja confirma cada pago en el momento.</p></div>
-  <div class="seg-item"><b>Qué acciones realizamos</b><p>Solo si activás "Cobrar con QR", generamos códigos QR de cobro que acreditan en tu propia cuenta. No realizamos ninguna otra operación.</p></div>
-  <div class="seg-item"><b>Qué no hacemos</b><p>Retirar, transferir ni mover dinero de tu cuenta: la aplicación no tiene ninguna función para hacerlo. Tampoco conocemos tu contraseña.</p></div>
-  <div class="seg-item"><b>Transparencia</b><p>Mercado Pago otorga a las aplicaciones conectadas un permiso general de lectura y escritura. Cobrá Tranqui lo usa exclusivamente para lo detallado arriba.</p></div>
-  <div class="seg-item"><b>Cómo protegemos el acceso</b><p>El permiso que entrega Mercado Pago se guarda cifrado en nuestros servidores. La información de cada comercio solo la ve su dueño, y las cajas se vinculan con códigos propios.</p></div>
-  <div class="seg-item"><b>Vos tenés el control</b><p>Podés desconectar tu cuenta en cualquier momento desde Configuración › Mercado Pago. También podés revocar el permiso desde la sección de seguridad de tu cuenta de Mercado Pago, sin depender de nosotros.</p></div>
-  <p class="dlg-pie">Más información en la <a href="privacidad.html" target="_blank" rel="noopener">política de privacidad</a>.</p>
-</dialog>
 </body>
 </html>
