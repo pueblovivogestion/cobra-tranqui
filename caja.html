@@ -186,6 +186,13 @@
     const m = location.hash.match(/t=([a-f0-9]{20,})/);
     let t = m ? m[1] : null;
     try { if (t) localStorage.setItem('tokenCaja', t); else t = localStorage.getItem('tokenCaja'); } catch (e) {}
+    // Sacar la llave de la barra de direcciones (queda guardada en el aparato). En iPhone, dentro de Safari, se deja:
+    // el ícono de la pantalla de inicio no ve lo guardado por Safari y necesita la llave en la dirección.
+    try {
+      const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      const instalada = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+      if (m && t && localStorage.getItem('tokenCaja') === t && (!ios || instalada)) history.replaceState(null, '', location.pathname + location.search);
+    } catch (e) {}
     return t ? { url: window.CAJA_NUBE_URL, t } : null;
   })();
   if (window.CAJA_NUBE_URL && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
