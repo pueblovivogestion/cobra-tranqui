@@ -55,6 +55,25 @@
   ul { list-style:none; padding:0; margin:0; } li { display:flex; justify-content:space-between; gap:8px; padding:9px 0; border-bottom:1px solid var(--borde); }
   li .d { color:var(--sub); font-size:13px; } .oculto { display:none !important; }
   #qr { background:#fff; padding:10px; border-radius:10px; display:inline-block; margin-top:10px; }
+  .seguro { display:flex; align-items:flex-start; gap:12px; margin:14px 0 4px; padding:12px 12px 12px 14px; border:1px solid var(--borde); border-radius:12px; background:rgba(22,163,74,.07); }
+  .seguro b { font-size:15px; }
+  .seguro p { margin:3px 0 0; font-size:13.5px; color:var(--sub); line-height:1.45; }
+  .seguro > div { flex:1; }
+  .seguro-ico { color:var(--ok2); line-height:0; padding-top:1px; flex:none; }
+  button.info { width:auto; margin:0; padding:4px; background:transparent; border:0; box-shadow:none; color:var(--sub); line-height:0; border-radius:50%; flex:none; }
+  button.info:hover { color:var(--txt); background:rgba(255,255,255,.08); }
+  dialog.dlg { width:min(560px, calc(100vw - 32px)); max-height:calc(100vh - 48px); overflow:auto; padding:20px 22px; border:1px solid var(--borde); border-radius:16px;
+    background:var(--carta); color:var(--txt); box-shadow:0 20px 50px rgba(0,0,0,.45); }
+  dialog.dlg::backdrop { background:rgba(4,10,8,.6); }
+  .dlg-cab { display:flex; align-items:center; gap:10px; margin-bottom:6px; }
+  .dlg-cab h2 { flex:1; margin:0; font-size:18px; }
+  button.cerrar { width:auto; margin:0; padding:6px 9px; background:transparent; border:0; box-shadow:none; color:var(--sub); font-size:16px; }
+  .seg-item { padding:12px 0; border-top:1px solid var(--borde); }
+  .seg-item:first-of-type { border-top:0; }
+  .seg-item b { font-size:15px; }
+  .seg-item p { margin:4px 0 0; font-size:14px; color:var(--sub); line-height:1.5; }
+  .dlg-pie { margin:10px 0 0; font-size:13px; color:var(--sub); }
+  .dlg-pie a { color:var(--ok2); }
   .vincular { display:flex; flex-direction:column; align-items:center; gap:12px; margin-top:14px; }
   .vincular #qr { margin:0; }
   .vincular #qr svg { width:200px; height:200px; display:block; }
@@ -313,6 +332,11 @@
           <h2>Conectá tu Mercado Pago</h2>
           <p class="sub" style="margin:0">La caja ve al instante cada cobro que entra a tu Mercado Pago.</p>
           <ul id="cuentasMp"></ul>
+          <div class="seguro">
+            <span class="seguro-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>
+            <div><b>Conexión segura</b><p>La autorización se realiza en el sitio oficial de Mercado Pago. Cobrá Tranqui no accede a tu contraseña y no realiza retiros ni transferencias desde tu cuenta.</p></div>
+            <button id="btnInfoSeg" class="info" aria-label="Más información sobre la seguridad" title="Más información"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-5"/><circle cx="12" cy="8" r=".6" fill="currentColor"/></svg></button>
+          </div>
           <div class="fila"><button id="btnMp" class="mp">Conectar con Mercado Pago</button></div>
           <p class="ayuda" id="ayudaMp">Entrá con la cuenta de Mercado Pago donde te transfieren.</p>
           <div class="fila oculto" id="filaSimular"><button id="btnSimular" class="sec">🧪 Cobro de prueba</button></div>
@@ -1155,6 +1179,12 @@
     refrescar();
   }
 
+  $('btnInfoSeg').onclick = () => { const d = $('dlgSeg'); if (d.showModal) d.showModal(); else d.setAttribute('open', ''); };
+  $('dlgSegCerrar').onclick = () => $('dlgSeg').close();
+  $('dlgSeg').addEventListener('click', e => { // tocar afuera de la ventana la cierra
+    const r = e.currentTarget.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) e.currentTarget.close();
+  });
   $('btnMp').onclick = async () => {
     // Por ahora gratis. Más adelante: la 2da cuenta en adelante será función paga.
     const { data, error } = await sb.functions.invoke('mp-conectar', { body: { comercio_id: com.id } });
@@ -1211,5 +1241,17 @@
   iniciar();
 })();
 </script>
+<dialog id="dlgSeg" class="dlg" aria-labelledby="dlgSegTit">
+  <div class="dlg-cab"><span class="seguro-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span><h2 id="dlgSegTit">Seguridad de la conexión con Mercado Pago</h2>
+    <button id="dlgSegCerrar" class="cerrar" aria-label="Cerrar">✕</button></div>
+  <div class="seg-item"><b>Autorización oficial</b><p>La conexión usa el sistema de autorización de Mercado Pago (OAuth 2.0), el mismo que utilizan las plataformas de comercio electrónico y facturación. Ingresás tus datos únicamente en el sitio de Mercado Pago: Cobrá Tranqui nunca recibe ni guarda tu usuario ni tu contraseña.</p></div>
+  <div class="seg-item"><b>Qué información usamos</b><p>Los cobros que recibe tu cuenta: monto, fecha y hora, medio de pago y código de operación. Con eso la caja confirma cada pago en el momento.</p></div>
+  <div class="seg-item"><b>Qué acciones realizamos</b><p>Solo si activás "Cobrar con QR", generamos códigos QR de cobro que acreditan en tu propia cuenta. No realizamos ninguna otra operación.</p></div>
+  <div class="seg-item"><b>Qué no hacemos</b><p>Retirar, transferir ni mover dinero de tu cuenta: la aplicación no tiene ninguna función para hacerlo. Tampoco conocemos tu contraseña.</p></div>
+  <div class="seg-item"><b>Transparencia</b><p>Mercado Pago otorga a las aplicaciones conectadas un permiso general de lectura y escritura. Cobrá Tranqui lo usa exclusivamente para lo detallado arriba.</p></div>
+  <div class="seg-item"><b>Cómo protegemos el acceso</b><p>El permiso que entrega Mercado Pago se guarda cifrado en nuestros servidores. La información de cada comercio solo la ve su dueño, y las cajas se vinculan con códigos propios.</p></div>
+  <div class="seg-item"><b>Vos tenés el control</b><p>Podés desconectar tu cuenta en cualquier momento desde Configuración › Mercado Pago. También podés revocar el permiso desde la sección de seguridad de tu cuenta de Mercado Pago, sin depender de nosotros.</p></div>
+  <p class="dlg-pie">Más información en la <a href="privacidad.html" target="_blank" rel="noopener">política de privacidad</a>.</p>
+</dialog>
 </body>
 </html>
