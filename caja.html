@@ -272,17 +272,63 @@
   let minutos = 15;
   let desfase = 0; // reloj del celular del dueño - reloj de esta pantalla
 
-  function decir(texto) {
-    if (!voz || !('speechSynthesis' in window)) return;
+  // ---- Voz: pedacitos grabados con una voz argentina (carpeta voz/ de la web). Si no cargan, voz del celular. ----
+  const VOZ_URL = /(^|\.)cobratranquii\.com$|github\.io$/.test(location.hostname) ? 'voz/' : 'https://cobratranquii.com/voz/';
+  let actx = null; const bufVoz = {}; let colaVoz = Promise.resolve();
+  function ctxVoz() {
+    if (!actx) { const C = window.AudioContext || window.webkitAudioContext; if (C) actx = new C(); }
+    if (actx && actx.state === 'suspended') actx.resume();
+    return actx;
+  }
+  function recortar(b) { // saca el silencio de las puntas para que los pedacitos se unan sin huecos
+    const d = b.getChannelData(0); let a = 0, z = d.length - 1;
+    while (a < z && Math.abs(d[a]) < 0.01) a++;
+    while (z > a && Math.abs(d[z]) < 0.01) z--;
+    a = Math.max(0, a - Math.round(b.sampleRate * 0.02)); z = Math.min(d.length, z + Math.round(b.sampleRate * 0.07));
+    const n = actx.createBuffer(1, Math.max(1, z - a), b.sampleRate); n.getChannelData(0).set(d.subarray(a, z)); return n;
+  }
+  function clip(k) {
+    if (!bufVoz[k]) bufVoz[k] = fetch(VOZ_URL + k + '.mp3').then(r => { if (!r.ok) throw new Error('sin audio'); return r.arrayBuffer(); })
+      .then(a => new Promise((ok, mal) => actx.decodeAudioData(a, ok, mal))).then(recortar)
+      .catch(e => { delete bufVoz[k]; throw e; });
+    return bufVoz[k];
+  }
+  function piezasMonto(m) { // 15300 -> ['a15', 'p300'] = "quince mil" + "trescientos pesos"
+    m = Math.round(m); if (!(m >= 1) || m >= 1e8) return null;
+    const mill = Math.floor(m / 1e6), miles = Math.floor(m / 1000) % 1000, uni = m % 1000, r = [];
+    if (mill) r.push('m' + mill);
+    if (mill && !miles && !uni) return r.concat('depesos');
+    if (miles) r.push('a' + miles);
+    return r.concat(uni ? 'p' + uni : 'pesos');
+  }
+  function vozCelular(texto) {
+    if (!('speechSynthesis' in window)) return;
     const u = new SpeechSynthesisUtterance(texto); u.lang = 'es-AR'; speechSynthesis.speak(u);
+  }
+  function sonar(piezas, respaldo) {
+    colaVoz = colaVoz.then(async () => {
+      try {
+        if (!piezas || !ctxVoz()) throw new Error('sin voz');
+        const bufs = await Promise.all(piezas.map(clip));
+        let t = actx.currentTime + 0.05;
+        bufs.forEach((b, i) => {
+          const s = actx.createBufferSource(); s.buffer = b; s.connect(actx.destination); s.start(t);
+          t += b.duration + (i === 0 && bufs.length > 1 ? 0.12 : 0.02); // pausita después de "Entró:"
+        });
+        await new Promise(r => setTimeout(r, (t - actx.currentTime) * 1000));
+      } catch (e) { vozCelular(respaldo); }
+    });
+  }
+  // frase: 'entro' | 'comprobante' | 'qr'
+  function decirMonto(frase, monto, respaldo) {
+    if (!voz) return;
+    const p = piezasMonto(monto);
+    sonar(p && [frase].concat(p), respaldo);
   }
 
   function hablar(p) {
-    if (!voz || !('speechSynthesis' in window)) return;
     // Mercado Pago no informa quién transfirió: se anuncia solo el monto
-    const u = new SpeechSynthesisUtterance('Entró: ' + Math.round(p.monto) + ' pesos');
-    u.lang = 'es-AR';
-    speechSynthesis.speak(u);
+    decirMonto('entro', p.monto, 'Entró: ' + Math.round(p.monto) + ' pesos');
   }
 
   function pitido() {
@@ -393,7 +439,7 @@
         const antes = estadosPrev[p.id];
         if (antes === 'ESPERANDO' && p.estado === 'ACREDITADO') {
           pitido();
-          decir('Se acreditó el comprobante de ' + Math.round(p.monto || 0) + ' pesos' + (p.pagador ? ' de ' + p.pagador : ''));
+          decirMonto('comprobante', p.monto || 0, 'Se acreditó el comprobante de ' + Math.round(p.monto || 0) + ' pesos');
         }
       });
     }
@@ -534,7 +580,7 @@
           estado.className = 'decision dec-ok'; estado.textContent = '✅ Pagado. Podés entregar.';
           box.style.opacity = '.25'; cancelar.textContent = 'Listo';
           cancelar.onclick = cerrarModal;
-          decir('Pago con QR recibido, ' + Math.round(r.monto) + ' pesos');
+          decirMonto('qr', r.monto, 'Pago con QR recibido, ' + Math.round(r.monto) + ' pesos');
           ciclo(); setTimeout(() => { if ($('modal').contains(estado)) cerrarModal(); }, 6000);
           return;
         }
@@ -797,7 +843,7 @@
     b.textContent = voz ? '🔊' : '🔇'; b.classList.toggle('on', voz); b.classList.remove('titila');
     b.setAttribute('aria-label', voz ? 'Apagar el aviso por voz' : 'Activar el aviso por voz');
     toast(voz ? '🔊 Aviso por voz activado' : '🔇 Aviso por voz apagado');
-    if (voz && 'speechSynthesis' in window) { const u = new SpeechSynthesisUtterance('Aviso activado'); u.lang = 'es-AR'; speechSynthesis.speak(u); }
+    if (voz) { ctxVoz(); sonar(['aviso'], 'Aviso activado'); ['entro', 'pesos'].forEach(k => clip(k).catch(() => {})); }
   };
 
   if (NUBE) {
