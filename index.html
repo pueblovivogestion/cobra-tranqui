@@ -316,7 +316,7 @@
           <ul id="cuentasMp"></ul>
           <div class="fila"><button id="btnMp" class="mp">Conectar con Mercado Pago</button></div>
           <p class="ayuda" id="ayudaMp">Entrá con la cuenta de Mercado Pago donde te transfieren.</p>
-          <div class="fila"><button id="btnSimular" class="sec">🧪 Enviar un cobro de prueba a la caja</button></div>
+          <div class="fila oculto" id="filaSimular"><button id="btnSimular" class="sec">🧪 Cobro de prueba</button></div>
           <!-- Otros bancos vía app Android: oculto por ahora (nos enfocamos en Mercado Pago) -->
           <details class="sub-det" id="detOtrosBancos" hidden>
           <summary><b>¿Cobrás en otro banco o billetera?</b><span>Ualá, Cuenta DNI, bancos… (solo Android)</span></summary>
@@ -1045,6 +1045,7 @@
     scrollTo(0, 0);
   }
   function pintarLista() {
+    $('filaSimular').classList.toggle('oculto', !hayMp); // la prueba tiene sentido con Mercado Pago conectado
     if (!com) return;
     $('estNombre').textContent = sinNombre() ? 'Sin nombre' : com.nombre;
     $('estMp').textContent = hayMp ? 'Conectado' : 'Sin conectar'; $('estMp').className = hayMp ? 'ok' : 'mal';
