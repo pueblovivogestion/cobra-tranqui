@@ -53,7 +53,12 @@
   .link { word-break:break-all; background:#111815; border:1px solid var(--borde); border-radius:10px; padding:10px; font-family:ui-monospace,monospace; font-size:13px; }
   .msg { padding:12px; border-radius:10px; margin-bottom:16px; position:sticky; top:8px; z-index:5; box-shadow:0 4px 14px rgba(0,0,0,.4); } .msg.ok { background:#123d2c; } .msg.mal { background:#3f1513; }
   ul { list-style:none; padding:0; margin:0; } li { display:flex; justify-content:space-between; gap:8px; padding:9px 0; border-bottom:1px solid var(--borde); }
-  li .d { color:var(--sub); font-size:13px; } .oculto { display:none !important; }
+  li .d { color:var(--sub); font-size:13px; }
+  #turnos li > div:last-child { white-space:nowrap; }
+  .control { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+  .control span { font-size:12.5px; padding:3px 9px; border-radius:999px; background:rgba(255,255,255,.07); color:var(--txt); }
+  .control span.ok { background:rgba(22,163,74,.16); color:#7ee2a8; }
+  .control span.mal { background:rgba(179,38,30,.22); color:#ffb4ab; font-weight:700; } .oculto { display:none !important; }
   #qr { background:#fff; padding:10px; border-radius:10px; display:inline-block; margin-top:10px; }
   .seguro { display:flex; align-items:flex-start; gap:12px; margin:14px 0 4px; padding:12px 12px 12px 14px; border:1px solid var(--borde); border-radius:12px; background:rgba(22,163,74,.07); }
   .seguro b { font-size:15px; }
@@ -83,7 +88,7 @@
   .vincular .codigo { display:flex; align-items:center; gap:10px; margin:0; padding:8px 8px 8px 18px; }
   button.copiar { width:auto; margin:0; padding:8px; background:transparent; border:0; color:var(--sub); border-radius:8px; line-height:0; }
   button.copiar:hover { background:rgba(255,255,255,.08); color:var(--txt); }
-  button.copiar.ok { color:var(--ok2); }
+  button.copiar.ok { color:var(--ok2); }
   a { color:#7ee2a8; }
   .opcion { display:flex; flex-direction:column; align-items:flex-start; gap:6px; width:100%; text-align:left; margin-bottom:14px;
     padding:20px; border-radius:16px; border:1px solid var(--borde); background:var(--carta); color:var(--txt); font-weight:400; }
@@ -984,16 +989,8 @@
     const mejor = orden.filter(i => prom[i] > 0).reduce((a, b) => (prom[b] > prom[a] ? b : a));
     columnas($('nDias'), orden.map(i => ({ etq: NOMBRES[i].slice(0, 3), v: prom[i], fuerte: i === mejor, rotulo: i === mejor,
       tip: `${NOMBRES[i]}: ${plata(prom[i])} promedio` })), { alto: 140 });
-    const porHora = Array(24).fill(0); mov.forEach(x => { if (x.t >= desde8) porHora[x.t.getHours()] += x.v; });
-    const conVenta = porHora.map((v, h) => (v > 0 ? h : -1)).filter(h => h >= 0);
-    let cuando = `Los <b>${PLURAL[mejor]}</b> vendés más`;
-    if (conVenta.length >= 3) {
-      const d0 = conVenta[0], d1 = conVenta[conVenta.length - 1];
-      let pico = d0, max = -1;
-      for (let h = d0; h <= Math.max(d0, d1 - 2); h++) { const s = porHora[h] + (porHora[h + 1] || 0) + (porHora[h + 2] || 0); if (s > max) { max = s; pico = h; } }
-      cuando += `, y en general el horario fuerte es de <b>${pico} a ${Math.min(pico + 3, 24)} h</b>`;
-    }
-    $('nCuando').innerHTML = cuando + '.';
+    // El horario lo muestra el gráfico "¿A qué hora entra la plata?"
+    $('nCuando').innerHTML = `Los <b>${PLURAL[mejor]}</b> vendés más.`;
   }
 
   // Columnas por hora (solo el rango con ventas), resaltando la franja de 3 h de mayor venta
@@ -1062,6 +1059,31 @@
     const { data } = await sb.from('turnos').select('*').eq('comercio_id', com.id).order('inicio', { ascending: false }).limit(20);
     const ul = $('turnos'); ul.innerHTML = '';
     if (!data || !data.length) { ul.innerHTML = '<li><span class="d">Todavía no hubo turnos.</span></li>'; return; }
+    // Control de transferencias de cada turno: lo que de verdad entró a Mercado Pago y los comprobantes con foto
+    const desde = data.reduce((m, t) => (t.inicio < m ? t.inicio : m), data[0].inicio);
+    const [{ data: cs }, { data: ps }] = await Promise.all([
+      sb.from('cobros').select('monto, ts, creado, devuelto').eq('comercio_id', com.id).eq('prueba', false).gte('ts', desde).limit(20000),
+      sb.from('pendientes').select('monto, ts, estado, acreditado_ts').eq('comercio_id', com.id).gte('ts', desde).limit(5000),
+    ]);
+    const limite = (com.minutos_alerta || 15) * 60000;
+    const control = t => {
+      const a = new Date(t.inicio).getTime(), b = new Date(t.fin).getTime(), dentro = x => { const v = new Date(x.ts).getTime(); return v >= a && v <= b; };
+      const pend = (ps || []).filter(dentro), suma = l => l.reduce((s, x) => s + Number(x.monto || 0), 0);
+      const noLlego = pend.filter(p => p.estado === 'ESPERANDO' && Date.now() - new Date(p.ts).getTime() > limite);
+      const esperando = pend.filter(p => p.estado === 'ESPERANDO' && !noLlego.includes(p));
+      const descartados = pend.filter(p => p.estado === 'DESCARTADO');
+      const tarde = (cs || []).filter(c => dentro(c) && !c.devuelto && c.creado && new Date(c.creado).getTime() > b);
+      const n = l => l.length > 1 ? l.length + ' comprobantes' : '1 comprobante';
+      const avisos = [];
+      if (noLlego.length) avisos.push(['mal', '⚠️ No llegó: ' + fmt(suma(noLlego)) + ' (' + n(noLlego) + ')']);
+      if (esperando.length) avisos.push(['', '⏳ Esperando: ' + fmt(suma(esperando)) + ' (' + n(esperando) + ')']);
+      if (descartados.length) avisos.push(['', '🗑 Descartó ' + n(descartados) + ' de ' + fmt(suma(descartados))]);
+      if (tarde.length) avisos.push(['', '⏱ Entró ' + fmt(suma(tarde)) + ' después del cierre']);
+      if (!avisos.length) avisos.push(['ok', '✅ Transferencias en orden']);
+      const div = document.createElement('div'); div.className = 'control';
+      avisos.forEach(([cl, txt]) => { const s = document.createElement('span'); s.className = cl; s.textContent = txt; div.append(s); });
+      return div;
+    };
     data.forEach(t => {
       const li = document.createElement('li');
       const a = document.createElement('div'); a.textContent = t.empleado + (t.fin ? '' : ' (turno abierto)');
@@ -1070,6 +1092,7 @@
         (t.fin ? ' · Transf. ' + fmt(t.total_transferencias || 0) + ' (' + (t.cantidad_transferencias || 0) + ') · Efectivo ' + fmt(t.efectivo || 0) +
           ' · Tarjetas ' + fmt(t.tarjetas || 0) + (t.devoluciones ? ' · Devol. ' + fmt(t.devoluciones) : '') + (t.notas ? ' · "' + t.notas + '"' : '') : '');
       a.append(d);
+      if (t.fin) a.append(control(t));
       const total = Number(t.total_transferencias || 0) + Number(t.efectivo || 0) + Number(t.tarjetas || 0);
       const b = document.createElement('div'); b.textContent = t.fin ? fmt(total) : '…';
       li.append(a, b); ul.append(li);
