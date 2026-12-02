@@ -58,6 +58,7 @@
   .control { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
   .control span { font-size:12.5px; padding:3px 9px; border-radius:999px; background:rgba(255,255,255,.07); color:var(--txt); }
   .control span.ok { background:rgba(22,163,74,.16); color:#7ee2a8; }
+  .control span.ojo { background:rgba(234,179,8,.16); color:#fcd34d; }
   .control span.mal { background:rgba(179,38,30,.22); color:#ffb4ab; font-weight:700; } .oculto { display:none !important; }
   #qr { background:#fff; padding:10px; border-radius:10px; display:inline-block; margin-top:10px; }
   .seguro { display:flex; align-items:flex-start; gap:12px; margin:14px 0 4px; padding:12px 12px 12px 14px; border:1px solid var(--borde); border-radius:12px; background:rgba(22,163,74,.07); }
@@ -304,7 +305,7 @@
     <p class="sub" style="margin:0 0 6px"><a href="#" id="volverEleccion">← Volver</a></p>
     <h2 id="ingTitulo">Entrá a tu cuenta</h2>
     <label>Email</label><input id="email" type="email" autocomplete="email" inputmode="email" placeholder="tu@email.com">
-    <label>Contraseña</label><input id="clave" type="password" autocomplete="current-password" placeholder="Mínimo 6 caracteres">
+    <label>Contraseña</label><input id="clave" type="password" autocomplete="current-password" placeholder="Mínimo 8 caracteres">
     <div id="filaRepetir" class="oculto"><label>Repetí la contraseña</label><input id="claveRepetir" type="password" autocomplete="new-password"></div>
     <button id="btnEntrar" class="grande-ancho">Entrar</button>
     <button id="btnCrear" class="grande-ancho oculto">Crear cuenta</button>
@@ -462,8 +463,8 @@
 
 <script src="excel.js"></script>
 <script src="config.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.min.js" integrity="sha384-UagCvVPT5XXA0Hx+nJYUAGBFseHT9zBgpJMSebsAxl9lciTwbT+39j5VfRjdP5Tp" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" integrity="sha384-lQXOAyZwHXE55JFyrOMB7nY2Wv+m5ZWNtJcHrd1rceRQXAYNLak8ukN5TjBTcIwz" crossorigin="anonymous"></script>
 <script>
 (async () => {
   const $ = id => document.getElementById(id);
@@ -491,7 +492,7 @@
     if (/invalid login credentials/i.test(m)) return 'El email o la contraseña no coinciden.';
     if (/already registered|already exists/i.test(m)) return 'Ese email ya tiene una cuenta. Tocá "Entrar".';
     if (/email not confirmed/i.test(m)) return 'Todavía no confirmaste tu email. Buscá el mail que te mandamos (revisá también el spam).';
-    if (/password.*(at least|characters)|weak password/i.test(m)) return 'La contraseña tiene que tener al menos 6 caracteres.';
+    if (/password.*(at least|characters)|weak password/i.test(m)) return 'La contraseña tiene que tener al menos 8 caracteres.';
     if (/invalid.*email|email.*invalid|unable to validate email/i.test(m)) return 'Ese email no parece válido. Revisalo.';
     if (/rate limit|too many/i.test(m)) return 'Hubo demasiados intentos seguidos. Esperá unos minutos y probá de nuevo.';
     if (/sending.*(confirmation|email)/i.test(m)) return 'No pudimos mandar el mail de confirmación. Probá de nuevo en unos minutos.';
@@ -530,7 +531,7 @@
   };
   $('btnCrear').onclick = async () => {
     const d = datosIngreso(); if (!d) return;
-    if (d.clave.length < 6) { mensaje('La contraseña tiene que tener al menos 6 caracteres.', false); $('clave').focus(); return; }
+    if (d.clave.length < 8) { mensaje('La contraseña tiene que tener al menos 8 caracteres.', false); $('clave').focus(); return; }
     if (d.clave !== $('claveRepetir').value) { mensaje('Las contraseñas no coinciden.', false); $('claveRepetir').focus(); return; }
     const { data, error } = await sb.auth.signUp({ email: d.email, password: d.clave,
       options: { emailRedirectTo: location.origin + location.pathname } });
@@ -567,7 +568,7 @@
   };
   $('btnGuardarClave').onclick = async () => {
     const a = $('clave1').value, b = $('clave2').value;
-    if (a.length < 6) return mensaje('La contraseña tiene que tener al menos 6 caracteres.', false);
+    if (a.length < 8) return mensaje('La contraseña tiene que tener al menos 8 caracteres.', false);
     if (a !== b) return mensaje('Las dos contraseñas no coinciden.', false);
     const { error } = await sb.auth.updateUser({ password: a });
     if (error) return mensaje('No pude cambiarla: ' + error.message, false);
@@ -1079,6 +1080,8 @@
       if (esperando.length) avisos.push(['', '⏳ Esperando: ' + fmt(suma(esperando)) + ' (' + n(esperando) + ')']);
       if (descartados.length) avisos.push(['', '🗑 Descartó ' + n(descartados) + ' de ' + fmt(suma(descartados))]);
       if (tarde.length) avisos.push(['', '⏱ Entró ' + fmt(suma(tarde)) + ' después del cierre']);
+      const devueltos = (cs || []).filter(c => dentro(c) && c.devuelto);
+      if (devueltos.length) avisos.push(['ojo', '↩️ Marcó devuelto: ' + fmt(suma(devueltos)) + ' (' + (devueltos.length > 1 ? devueltos.length + ' cobros' : '1 cobro') + ')']);
       if (!avisos.length) avisos.push(['ok', '✅ Transferencias en orden']);
       const div = document.createElement('div'); div.className = 'control';
       avisos.forEach(([cl, txt]) => { const s = document.createElement('span'); s.className = cl; s.textContent = txt; div.append(s); });
