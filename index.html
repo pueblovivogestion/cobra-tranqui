@@ -670,15 +670,15 @@
     else if (Date.now() - new Date(an.ultimo_ping).getTime() < 3 * 60000) { ea.textContent = '✅ Celular conectado'; ea.className = 'estado ok'; }
     else { ea.textContent = '⚠️ Último contacto ' + cuando(an.ultimo_ping); ea.className = 'estado mal'; }
 
-    const { data: cobros } = await sb.from('cobros').select('monto, pagador, origen, ts, prueba, devuelto').eq('comercio_id', com.id)
+    const { data: cobros } = await sb.from('cobros').select('monto, pagador, origen, ts, prueba, devuelto, excluido').eq('comercio_id', com.id)
       .order('ts', { ascending: false }).limit(15);
     const ul = $('cobros'); ul.innerHTML = '';
     if (!cobros || !cobros.length) ul.innerHTML = '<li><span class="d">Todavía no entró ningún cobro.</span></li>';
     $('sinCobros').classList.toggle('oculto', !!(cobros && cobros.length));
     (cobros || []).forEach(c => {
       const li = document.createElement('li');
-      if (c.devuelto) li.style.opacity = '.55';
-      const a = document.createElement('div'); a.textContent = (c.origen || 'Cobro') + (c.prueba ? ' (prueba)' : '') + (c.devuelto ? ' (DEVUELTO)' : '');
+      if (c.devuelto || c.excluido) li.style.opacity = '.55';
+      const a = document.createElement('div'); a.textContent = (c.origen || 'Cobro') + (c.prueba ? ' (prueba)' : '') + (c.devuelto ? ' (DEVUELTO)' : '') + (c.excluido ? ' (NO ES VENTA)' : '');
       const d = document.createElement('div'); d.className = 'd'; d.textContent = cuando(c.ts); a.append(d);
       const m = document.createElement('div'); m.textContent = fmt(c.monto);
       li.append(a, m); ul.append(li);
@@ -917,11 +917,11 @@
     const mesAnt = new Date(); mesAnt.setHours(0, 0, 0, 0); mesAnt.setDate(1); mesAnt.setMonth(mesAnt.getMonth() - 1);
     const ini = desde < mesAnt ? desde : mesAnt;
     const [{ data: cs }, { data: ts }] = await Promise.all([
-      sb.from('cobros').select('monto, ts, prueba, devuelto, origen, pagador').eq('comercio_id', com.id).gte('ts', ini.toISOString()).limit(20000),
+      sb.from('cobros').select('monto, ts, prueba, devuelto, excluido, origen, pagador').eq('comercio_id', com.id).gte('ts', ini.toISOString()).limit(20000),
       sb.from('turnos').select('inicio, fin, efectivo, tarjetas').eq('comercio_id', com.id).not('fin', 'is', null)
         .gte('inicio', ini.toISOString()).limit(2000),
     ]);
-    negocio = { cobros: (cs || []).filter(c => !c.prueba && !c.devuelto), turnos: ts || [] };
+    negocio = { cobros: (cs || []).filter(c => !c.prueba && !c.devuelto && !c.excluido), turnos: ts || [] };
   }
 
   // Movimientos {t, v}. En "todo", el efectivo y las tarjetas de cada turno se reparten parejo entre
@@ -1063,7 +1063,7 @@
     // Control de transferencias de cada turno: lo que de verdad entró a Mercado Pago y los comprobantes con foto
     const desde = data.reduce((m, t) => (t.inicio < m ? t.inicio : m), data[0].inicio);
     const [{ data: cs }, { data: ps }] = await Promise.all([
-      sb.from('cobros').select('monto, ts, creado, devuelto').eq('comercio_id', com.id).eq('prueba', false).gte('ts', desde).limit(20000),
+      sb.from('cobros').select('monto, ts, creado, devuelto, excluido').eq('comercio_id', com.id).eq('prueba', false).gte('ts', desde).limit(20000),
       sb.from('pendientes').select('monto, ts, estado, acreditado_ts').eq('comercio_id', com.id).gte('ts', desde).limit(5000),
     ]);
     const limite = (com.minutos_alerta || 15) * 60000;
@@ -1073,7 +1073,7 @@
       const noLlego = pend.filter(p => p.estado === 'ESPERANDO' && Date.now() - new Date(p.ts).getTime() > limite);
       const esperando = pend.filter(p => p.estado === 'ESPERANDO' && !noLlego.includes(p));
       const descartados = pend.filter(p => p.estado === 'DESCARTADO');
-      const tarde = (cs || []).filter(c => dentro(c) && !c.devuelto && c.creado && new Date(c.creado).getTime() > b);
+      const tarde = (cs || []).filter(c => dentro(c) && !c.devuelto && !c.excluido && c.creado && new Date(c.creado).getTime() > b);
       const n = l => l.length > 1 ? l.length + ' comprobantes' : '1 comprobante';
       const avisos = [];
       if (noLlego.length) avisos.push(['mal', '⚠️ No llegó: ' + fmt(suma(noLlego)) + ' (' + n(noLlego) + ')']);
@@ -1082,6 +1082,8 @@
       if (tarde.length) avisos.push(['', '⏱ Entró ' + fmt(suma(tarde)) + ' después del cierre']);
       const devueltos = (cs || []).filter(c => dentro(c) && c.devuelto);
       if (devueltos.length) avisos.push(['ojo', '↩️ Marcó devuelto: ' + fmt(suma(devueltos)) + ' (' + (devueltos.length > 1 ? devueltos.length + ' cobros' : '1 cobro') + ')']);
+      const excluidos = (cs || []).filter(c => dentro(c) && c.excluido);
+      if (excluidos.length) avisos.push(['ojo', '🚫 Sacó como no venta: ' + fmt(suma(excluidos)) + ' (' + (excluidos.length > 1 ? excluidos.length + ' cobros' : '1 cobro') + ')']);
       if (!avisos.length) avisos.push(['ok', '✅ Transferencias en orden']);
       const div = document.createElement('div'); div.className = 'control';
       avisos.forEach(([cl, txt]) => { const s = document.createElement('span'); s.className = cl; s.textContent = txt; div.append(s); });
