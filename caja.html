@@ -62,6 +62,8 @@
   li .m { font-weight:700; font-size:18px; white-space:nowrap; }
   li .d { color:var(--sub); font-size:14px; }
   .prueba { background:#5b4b00; color:#ffe58a; font-size:12px; padding:2px 6px; border-radius:6px; margin-left:6px; }
+  #turnoViejo { padding:12px 16px; font-size:16px; font-weight:600; text-align:center; cursor:pointer; background:#4a3b0c; color:#ffe58a; }
+  #turnoViejo.vencido { background:#5c1a16; color:#ffd2cc; }
   footer { text-align:center; color:var(--sub); font-size:14px; padding:0 16px 24px; }
   #sinTurno { position:fixed; inset:0; z-index:9; background:rgba(11,15,13,.96); display:flex; align-items:center; justify-content:center; padding:16px; }
   #sinTurno .cartel { background:var(--carta); border-radius:18px; padding:24px 20px; width:100%; max-width:440px; text-align:center; }
@@ -147,6 +149,7 @@
     </div>
   </header>
   <div id="toast" class="oculto"></div>
+  <div id="turnoViejo" class="oculto" role="button"></div>
   <div id="avisos" class="oculto" style="background:#4a3b0c;color:#ffe58a;padding:10px 16px;font-size:15px;text-align:center"></div>
   <div id="alerta" class="oculto">⚠️ SIN CONEXIÓN. No aceptes comprobantes hasta que vuelva.</div>
   <div id="ultimo">
@@ -770,6 +773,17 @@
     else b.textContent = '🕘 Abrir turno';
     b.title = turno ? 'Turno de ' + turno.empleado + ' desde las ' + hora(turno.inicio) + '. Tocá para cerrarlo.' : 'Abrir turno';
     if (NUBE) cartelSinTurno(!turno);
+    avisoTurnoViejo();
+  }
+  // Un turno que quedó abierto de un día para el otro: a las 16 h el servidor deja de vigilarlo (ver vigilar/index.ts),
+  // así que desde las 12 h se pide cerrarlo y abrir uno nuevo. Tocar el aviso abre el cierre de turno.
+  function avisoTurnoViejo() {
+    const a = $('turnoViejo'), horas = turno ? (Date.now() - turno.inicio) / 3600_000 : 0;
+    const ver = NUBE && turno && horas >= 12, vencido = horas >= 16;
+    a.classList.toggle('oculto', !ver); a.classList.toggle('vencido', !!(ver && vencido));
+    if (!ver) return;
+    a.textContent = vencido ? '⚠️ Este turno ya no se vigila: los cobros pueden tardar en aparecer. Tocá acá para cerrarlo y abrí uno nuevo.'
+      : '🕘 El turno lleva más de 12 h abierto. Tocá acá para cerrarlo y abrí uno nuevo.';
   }
 
   // Sin turno abierto la caja está "cerrada": un cartel pide abrir el turno para empezar
@@ -815,6 +829,7 @@
   }
 
   $('btnTurno').onclick = () => (turno ? cerrarTurno() : abrirTurno());
+  $('turnoViejo').onclick = () => { if (turno) cerrarTurno(); };
 
   function abrirTurno() {
     const acc = el('div', 'acc');
