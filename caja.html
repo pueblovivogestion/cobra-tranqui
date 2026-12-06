@@ -342,11 +342,21 @@
 
   // ---- Voz: pedacitos grabados con una voz argentina (carpeta voz/ de la web). Si no cargan, voz del celular. ----
   const VOZ_URL = /(^|\.)cobratranquii\.com$|github\.io$/.test(location.hostname) ? 'voz/' : 'https://cobratranquii.com/voz/';
-  let actx = null; const bufVoz = {}; let colaVoz = Promise.resolve();
+  let actx = null; const bufVoz = {}; let colaVoz = Promise.resolve(); let libreDesde = 0;
+  const espera = ms => new Promise(r => setTimeout(r, ms));
+  const conTope = (p, ms) => Promise.race([p, espera(ms).then(() => { throw new Error('tardó demasiado'); })]);
+  // Un solo AudioContext para todo (voz y pitido). El celular lo puede "dormir" (pantalla, otra app con sonido,
+  // auriculares): siempre se intenta despertar y se espera a que esté andando antes de sonar.
   function ctxVoz() {
-    if (!actx) { const C = window.AudioContext || window.webkitAudioContext; if (C) actx = new C(); }
-    if (actx && actx.state === 'suspended') actx.resume();
+    const C = window.AudioContext || window.webkitAudioContext;
+    if (C && (!actx || actx.state === 'closed')) actx = new C();
+    if (actx && actx.state !== 'running') { try { actx.resume().catch(() => {}); } catch (e) {} }
     return actx;
+  }
+  async function ctxListo() {
+    const c = ctxVoz(); if (!c) return null;
+    if (c.state !== 'running') { try { await conTope(c.resume(), 1500); } catch (e) {} }
+    return c.state === 'running' ? c : null;
   }
   function recortar(b) { // saca el silencio de las puntas para que los pedacitos se unan sin huecos
     const d = b.getChannelData(0); let a = 0, z = d.length - 1;
@@ -356,8 +366,8 @@
     const n = actx.createBuffer(1, Math.max(1, z - a), b.sampleRate); n.getChannelData(0).set(d.subarray(a, z)); return n;
   }
   function clip(k) {
-    if (!bufVoz[k]) bufVoz[k] = fetch(VOZ_URL + k + '.mp3').then(r => { if (!r.ok) throw new Error('sin audio'); return r.arrayBuffer(); })
-      .then(a => new Promise((ok, mal) => actx.decodeAudioData(a, ok, mal))).then(recortar)
+    if (!bufVoz[k]) bufVoz[k] = conTope(fetch(VOZ_URL + k + '.mp3').then(r => { if (!r.ok) throw new Error('sin audio'); return r.arrayBuffer(); })
+      .then(a => new Promise((ok, mal) => actx.decodeAudioData(a, ok, mal))).then(recortar), 8000)
       .catch(e => { delete bufVoz[k]; throw e; });
     return bufVoz[k];
   }
@@ -369,22 +379,31 @@
     if (miles) r.push('a' + miles);
     return r.concat(uni ? 'p' + uni : 'pesos');
   }
+  let fraseCelular = null; // se guarda: en Android, si se pierde la referencia, a veces no habla
   function vozCelular(texto) {
     if (!('speechSynthesis' in window)) return;
-    const u = new SpeechSynthesisUtterance(texto); u.lang = 'es-AR'; speechSynthesis.speak(u);
+    try { speechSynthesis.cancel(); speechSynthesis.resume(); } catch (e) {}
+    fraseCelular = new SpeechSynthesisUtterance(texto); fraseCelular.lang = 'es-AR'; speechSynthesis.speak(fraseCelular);
   }
   function sonar(piezas, respaldo) {
-    colaVoz = colaVoz.then(async () => {
-      try {
-        if (!piezas || !ctxVoz()) throw new Error('sin voz');
+    // Cada aviso tiene un tope de tiempo: si un audio no baja o el celular no responde, se usa la voz del
+    // celular y la fila sigue (antes un audio trabado dejaba muda la caja hasta recargar).
+    colaVoz = colaVoz.then(() => {
+      let vencido = false;
+      const tarea = (async () => {
+        const c = piezas && await ctxListo();
+        if (!c) throw new Error('sin audio');
         const bufs = await Promise.all(piezas.map(clip));
-        let t = actx.currentTime + 0.05;
+        if (vencido) return;
+        let t = Math.max(c.currentTime + 0.05, libreDesde);
         bufs.forEach((b, i) => {
-          const s = actx.createBufferSource(); s.buffer = b; s.connect(actx.destination); s.start(t);
+          const s = c.createBufferSource(); s.buffer = b; s.connect(c.destination); s.start(t);
           t += b.duration + (i === 0 && bufs.length > 1 ? 0.12 : 0.02); // pausita después de "Entró:"
         });
-        await new Promise(r => setTimeout(r, (t - actx.currentTime) * 1000));
-      } catch (e) { vozCelular(respaldo); }
+        libreDesde = t;
+        await espera((t - c.currentTime) * 1000);
+      })();
+      return conTope(tarea, 10000).catch(() => { vencido = true; vozCelular(respaldo); });
     });
   }
   // frase: 'entro' | 'comprobante' | 'qr'
@@ -399,13 +418,15 @@
     decirMonto('entro', p.monto, 'Entró: ' + Math.round(p.monto) + ' pesos');
   }
 
-  function pitido() {
+  // Usa el mismo AudioContext que la voz (antes creaba uno nuevo en cada cobro y el celular se quedaba sin audio)
+  async function pitido() {
     try {
-      const ctx = new (window.AudioContext || window.webkitAudioContext)();
-      const o = ctx.createOscillator(), g = ctx.createGain();
+      const ctx = await ctxListo(); if (!ctx) return;
+      const o = ctx.createOscillator(), g = ctx.createGain(), t0 = ctx.currentTime;
       o.frequency.value = 880; o.connect(g); g.connect(ctx.destination);
-      g.gain.setValueAtTime(0.25, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.5);
-      o.start(); o.stop(ctx.currentTime + 0.5);
+      g.gain.setValueAtTime(0.25, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.5);
+      o.start(t0); o.stop(t0 + 0.5);
+      libreDesde = Math.max(libreDesde, t0 + 0.45); // la voz arranca cuando termina el pitido
     } catch (e) {}
   }
 
@@ -923,14 +944,28 @@
 
   $('entrar').onclick = () => { pin = $('pin').value.trim(); guardar('pin', pin); $('error').textContent = ''; ultimoSeq = -1; pagos = []; arrancar(); };
   $('pin').addEventListener('keydown', e => { if (e.key === 'Enter') $('entrar').click(); });
-  $('sonido').onclick = () => {
-    voz = !voz;
+  function pintarVoz() {
     const b = $('sonido');
     b.textContent = voz ? '🔊' : '🔇'; b.classList.toggle('on', voz); b.classList.remove('titila');
     b.setAttribute('aria-label', voz ? 'Apagar el aviso por voz' : 'Activar el aviso por voz');
+  }
+  $('sonido').onclick = () => {
+    voz = !voz; guardar('voz', voz ? '1' : '0');
+    pintarVoz();
     toast(voz ? '🔊 Aviso por voz activado' : '🔇 Aviso por voz apagado');
     if (voz) { ctxVoz(); sonar(['aviso'], 'Aviso activado'); ['entro', 'pesos'].forEach(k => clip(k).catch(() => {})); }
   };
+  // La voz queda prendida aunque se recargue la página (antes se apagaba sola y había que volver a tocar 🔊).
+  // Cualquier toque en la pantalla, o volver a la app, despierta el audio si el celular lo había dormido.
+  if (leer('voz') === '1') {
+    voz = true; pintarVoz();
+    ctxListo().then(c => {
+      if (c) { ['entro', 'pesos'].forEach(k => clip(k).catch(() => {})); return; }
+      $('sonido').classList.add('titila'); toast('🔊 Tocá la pantalla para que se escuche la voz');
+    });
+  }
+  document.addEventListener('pointerdown', () => { if (voz) ctxVoz(); }, { passive: true });
+  document.addEventListener('visibilitychange', () => { if (voz && document.visibilityState === 'visible') ctxVoz(); });
 
   if (NUBE) {
     $('btnQr').classList.remove('oculto');
