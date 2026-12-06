@@ -970,9 +970,9 @@
     toast(voz ? '🔊 Aviso por voz activado' : '🔇 Aviso por voz apagado');
     if (voz) { ctxVoz(); sonar(['aviso'], 'Aviso activado'); ['entro', 'pesos'].forEach(k => clip(k).catch(() => {})); }
   };
-  // La voz queda prendida aunque se recargue la página (antes se apagaba sola y había que volver a tocar 🔊).
+  // La voz viene prendida de entrada; solo queda apagada si alguien la apagó a mano con el botón 🔊.
   // Cualquier toque en la pantalla, o volver a la app, despierta el audio si el celular lo había dormido.
-  if (leer('voz') === '1') {
+  if (leer('voz') !== '0') {
     voz = true; pintarVoz();
     ctxListo().then(c => {
       if (c) { ['entro', 'pesos'].forEach(k => clip(k).catch(() => {})); return; }
