@@ -68,12 +68,19 @@
   .seguro-ico { color:var(--ok2); line-height:0; padding-top:1px; flex:none; }
   button.info { width:auto; margin:0; padding:4px; background:transparent; border:0; box-shadow:none; color:var(--sub); line-height:0; border-radius:50%; flex:none; }
   button.info:hover { color:var(--txt); background:rgba(255,255,255,.08); }
-  dialog.dlg { width:min(560px, calc(100vw - 32px)); max-height:calc(100vh - 48px); overflow:auto; padding:20px 22px; border:1px solid var(--borde); border-radius:16px;
+  /* Ventana: el título y la ✕ quedan siempre a la vista y solo se desplaza el texto. El alto usa la parte visible
+     de la pantalla del celular (dvh), así no queda cortada arriba ni abajo por las barras del navegador. */
+  dialog.dlg { position:fixed; inset:0; margin:auto; z-index:50; width:min(560px, calc(100vw - 24px)); height:fit-content;
+    max-height:calc(100vh - 32px); max-height:calc(100dvh - 32px); overflow:hidden; padding:0; border:1px solid var(--borde); border-radius:16px;
     background:var(--carta); color:var(--txt); box-shadow:0 20px 50px rgba(0,0,0,.45); }
+  dialog.dlg[open] { display:flex; flex-direction:column; }
+  dialog.dlg .dlg-cab { flex:none; padding:14px 12px 10px 18px; margin:0; border-bottom:1px solid var(--borde); }
+  .dlg-cuerpo { flex:1 1 auto; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; padding:2px 18px 18px; }
+  html.dlg-abierto, html.dlg-abierto body { overflow:hidden; }
   dialog.dlg::backdrop { background:rgba(4,10,8,.6); }
   .dlg-cab { display:flex; align-items:center; gap:10px; margin-bottom:6px; }
   .dlg-cab h2 { flex:1; margin:0; font-size:18px; }
-  button.cerrar { width:auto; margin:0; padding:6px 9px; background:transparent; border:0; box-shadow:none; color:var(--sub); font-size:16px; }
+  button.cerrar { width:auto; margin:0; padding:10px 12px; background:transparent; border:0; box-shadow:none; color:var(--sub); font-size:16px; }
   .seg-item { padding:12px 0; border-top:1px solid var(--borde); }
   .seg-item:first-of-type { border-top:0; }
   .seg-item b { font-size:15px; }
@@ -237,6 +244,7 @@
 <dialog id="dlgSeg" class="dlg" aria-labelledby="dlgSegTit">
   <div class="dlg-cab"><span class="seguro-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span><h2 id="dlgSegTit">Seguridad de la conexión con Mercado Pago</h2>
     <button id="dlgSegCerrar" class="cerrar" aria-label="Cerrar">✕</button></div>
+  <div class="dlg-cuerpo">
   <div class="seg-item"><b>Autorización oficial</b><p>La conexión usa el sistema de autorización de Mercado Pago (OAuth 2.0), el mismo que utilizan las plataformas de comercio electrónico y facturación. Ingresás tus datos únicamente en el sitio de Mercado Pago: Cobrá Tranqui nunca recibe ni guarda tu usuario ni tu contraseña.</p></div>
   <div class="seg-item"><b>Qué información usamos</b><p>Los cobros que recibe tu cuenta: monto, fecha y hora, medio de pago y código de operación. Con eso la caja confirma cada pago en el momento.</p></div>
   <div class="seg-item"><b>Qué acciones realizamos</b><p>Solo si activás "Cobrar con QR", generamos códigos QR de cobro que acreditan en tu propia cuenta. No realizamos ninguna otra operación.</p></div>
@@ -245,6 +253,7 @@
   <div class="seg-item"><b>Cómo protegemos el acceso</b><p>El permiso que entrega Mercado Pago se guarda cifrado en nuestros servidores. La información de cada comercio solo la ve su dueño, y las cajas se vinculan con códigos propios.</p></div>
   <div class="seg-item"><b>Vos tenés el control</b><p>Podés desconectar tu cuenta en cualquier momento desde Configuración › Mercado Pago. También podés revocar el permiso desde la sección de seguridad de tu cuenta de Mercado Pago, sin depender de nosotros.</p></div>
   <p class="dlg-pie">Más información en la <a href="privacidad.html" target="_blank" rel="noopener">política de privacidad</a>.</p>
+  </div>
 </dialog>
 <script>
 (function () {
@@ -1270,11 +1279,18 @@
     refrescar();
   }
 
-  $('btnInfoSeg').onclick = () => { const d = $('dlgSeg'); if (d.showModal) d.showModal(); else d.setAttribute('open', ''); };
-  $('dlgSegCerrar').onclick = () => $('dlgSeg').close();
+  // Mientras la ventana está abierta, la página de atrás no se mueve (si no, en el celular se desplaza el fondo en vez del texto)
+  const cerrarSeg = () => { const d = $('dlgSeg'); if (d.close) d.close(); else { d.removeAttribute('open'); d.dispatchEvent(new Event('close')); } };
+  $('btnInfoSeg').onclick = () => {
+    const d = $('dlgSeg'); document.documentElement.classList.add('dlg-abierto');
+    if (d.showModal) d.showModal(); else d.setAttribute('open', '');
+    d.querySelector('.dlg-cuerpo').scrollTop = 0;
+  };
+  $('dlgSeg').addEventListener('close', () => document.documentElement.classList.remove('dlg-abierto'));
+  $('dlgSegCerrar').onclick = cerrarSeg;
   $('dlgSeg').addEventListener('click', e => { // tocar afuera de la ventana la cierra
     const r = e.currentTarget.getBoundingClientRect();
-    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) e.currentTarget.close();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) cerrarSeg();
   });
   $('btnMp').onclick = async () => {
     // Por ahora gratis. Más adelante: la 2da cuenta en adelante será función paga.
